@@ -31,13 +31,17 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots"
   },
   "dependencies": {
     "jszip": "^3.10.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "jsdom": "^31.3.0",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }
