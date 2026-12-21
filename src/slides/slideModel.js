@@ -19,10 +19,11 @@ import { angleAttr, bool, emuAttr, find, kid, path, relId, str } from './slideXm
  *
  *   model: { background: fill, items: [item], media: [path] }
  *   item:  { kind: 'shape', x, y, w, h, rot, flipH, flipV, geometry, fill, line, text, effects }
- *        | { kind: 'picture', …same box…, geometry, fill: picture fill, line, effects, clip? }
- *              (`clip`: a video or sound, `{ kind, path }`, its picture the poster)
+ *        | { kind: 'picture', …same box…, geometry, fill: picture fill, line, effects, clip?, alt? }
+ *              (`clip`: a video or sound, `{ kind, path }`, its picture the poster;
+ *              `alt`: its alt text, left out when it has none or is decorative)
  *        | { kind: 'group', …same box…, items, effects }  (children in the group's own box)
- *        | { kind: 'chart', …box…, path, scheme, map, fonts }  (its slide's theme)
+ *        | { kind: 'chart', …box…, path, scheme, map, fonts, alt? }  (its slide's theme)
  *        | { kind: 'ink', …box…, path }           (pen strokes with no saved picture)
  *        | { kind: 'table', …box…, cols, rows, cells, … } (slideTables.js)
  *        | { kind: 'missing', …box… }               (the grey "can't be shown" box)
@@ -94,10 +95,20 @@ function readXfrm(xfrm) {
 }
 
 const propsOf = (el) => kid(el, 'spPr') || kid(el, 'grpSpPr');
-const isHidden = (el) => {
-  const nv = [...(el?.children || [])].find((c) => /^nv\w*Pr$/.test(c.localName));
-  return bool(kid(nv, 'cNvPr'), 'hidden', false);
-};
+// An item's own settings: its name, alt text and whether it is hidden.
+const cNvPrOf = (el) => kid([...(el?.children || [])].find((c) => /^nv\w*Pr$/.test(c.localName)), 'cNvPr');
+const isHidden = (el) => bool(cNvPrOf(el), 'hidden', false);
+
+/**
+ * What an item says to someone who can't see it: its alt text (PowerPoint's
+ * description, else the older "title" field), on one line. '' for an item
+ * marked decorative, or with none.
+ */
+function altTextOf(el) {
+  const cNvPr = cNvPrOf(el);
+  if (!cNvPr || bool(find(cNvPr, 'decorative'), 'val', false)) return '';
+  return (str(cNvPr, 'descr', '') || str(cNvPr, 'title', '')).replace(/\s+/g, ' ').trim();
+}
 
 // A box through the groups round it: `place` maps a child-space rectangle.
 const placed = (box, place) => (box ? { ...box, ...place(box) } : null);
@@ -282,7 +293,11 @@ export function readSlideModel(layers, {
     const style = kid(el, 'style');
     const line = finishLine(style ? styleLine(kid(style, 'lnRef'), ctx) : {}, readLine(kid(spPr, 'ln'), ctx));
     const clip = readClip(el, ctx);
-    return { kind: 'picture', ...box, geometry: readGeometry(spPr), fill, line, effects: shapeEffects([spPr], style, ctx), ...(clip ? { clip } : {}) };
+    const alt = altTextOf(el);
+    return {
+      kind: 'picture', ...box, geometry: readGeometry(spPr), fill, line, effects: shapeEffects([spPr], style, ctx),
+      ...(clip ? { clip } : {}), ...(alt ? { alt } : {}),
+    };
   }
 
   function readGroup(el, place, groupFill, ctx, role) {
@@ -311,6 +326,8 @@ export function readSlideModel(layers, {
     const raw = readXfrm(kid(el, 'xfrm'));
     const box = placed(raw, place);
     if (!box) return null;
+    const alt = altTextOf(el);
+    const named = alt ? { alt } : {};
     const data = find(el, 'graphicData');
     const uri = str(data, 'uri', '');
     if (/\/table$/.test(uri)) {
@@ -337,6 +354,7 @@ export function readSlideModel(layers, {
         scheme: ctx.scheme,
         map: ctx.map,
         fonts: { major: ctx.theme?.fonts?.major?.latin || '', minor: ctx.theme?.fonts?.minor?.latin || '' },
+        ...named,
       } : { kind: 'missing', ...box };
     }
     if (/\/ole$/.test(uri) || /\/ole/.test(uri)) {
@@ -346,7 +364,7 @@ export function readSlideModel(layers, {
       const fill = blipFill ? readPictureFill(blipFill, ctx) : null;
       if (fill?.media) {
         media.add(fill.media);
-        return { kind: 'picture', ...box, geometry: null, fill, line: null };
+        return { kind: 'picture', ...box, geometry: null, fill, line: null, ...named };
       }
       // PowerPoint 2007 kept the picture in the slide's old VML drawing.
       const old = layers.legacy?.get(str(find(data, 'oleObj'), 'spid', ''));
@@ -356,6 +374,7 @@ export function readSlideModel(layers, {
         return {
           kind: 'picture', ...box, geometry: null, line: null,
           fill: { type: 'picture', media: old, crop: whole, stretch: whole, alpha: 1, recolour: [], tile: null },
+          ...named,
         };
       }
       return { kind: 'missing', ...box };

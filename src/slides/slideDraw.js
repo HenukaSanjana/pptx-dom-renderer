@@ -390,12 +390,26 @@ function stretchFrame(fill, w, h) {
 
 const isRectangle = (drawn) => drawn.paths.length === 1 && /^M0 0 L[\d.]+ 0 L[\d.]+ [\d.]+ L0 [\d.]+ Z$/.test(drawn.paths[0].d);
 
-// A picture drawn in SVG — tiled, or recoloured — cut to its outline.
-function pictureSvg(item, fill, drawn, url, opts, nextId) {
+// The grey "can't be shown" box. One standing in for a picture with alt text
+// still says what the picture shows.
+function missingBox(alt = '') {
+  const missing = document.createElement('div');
+  missing.className = 'doc-missing';
+  if (alt) {
+    missing.setAttribute('role', 'img');
+    missing.setAttribute('aria-label', alt);
+  }
+  return missing;
+}
+
+// A picture drawn in SVG — tiled, or recoloured — cut to its outline. With
+// alt text it is an image to a screen reader; without, it is left out.
+function pictureSvg(item, fill, drawn, url, opts, nextId, alt = '') {
   const w = Math.max(item.w, 0);
   const h = Math.max(item.h, 0);
   const svg = svgEl('svg', {
-    class: 'sd-svg is-clipped', width: r2(Math.max(w, 1)), height: r2(Math.max(h, 1)), 'aria-hidden': 'true', focusable: 'false',
+    class: 'sd-svg is-clipped', width: r2(Math.max(w, 1)), height: r2(Math.max(h, 1)), focusable: 'false',
+    ...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': 'true' }),
   });
   const flip = flipTransform(item);
   if (flip) svg.style.transform = flip;
@@ -431,15 +445,13 @@ function pictureSvg(item, fill, drawn, url, opts, nextId) {
 }
 
 // A picture (or a picture fill) cut to its outline and cropped as the file
-// says; tiled or recoloured ones are drawn in SVG.
-function pictureLayer(item, fill, drawn, opts, nextId) {
+// says; tiled or recoloured ones are drawn in SVG. `alt`: what it shows, for
+// a screen reader ('' for a fill, a decorative picture or one with no alt
+// text, which a screen reader then skips).
+function pictureLayer(item, fill, drawn, opts, nextId, alt = '') {
   const url = fill.media ? opts.mediaUrl(fill.media) : null;
-  if (!url) {
-    const missing = document.createElement('div');
-    missing.className = 'doc-missing';
-    return missing;
-  }
-  if ((fill.tile && opts.mediaSize?.(fill.media)) || fill.recolour?.length) return pictureSvg(item, fill, drawn, url, opts, nextId);
+  if (!url) return missingBox(alt);
+  if ((fill.tile && opts.mediaSize?.(fill.media)) || fill.recolour?.length) return pictureSvg(item, fill, drawn, url, opts, nextId, alt);
   const layer = document.createElement('div');
   layer.className = 'sd-pic';
   const flip = flipTransform(item);
@@ -449,7 +461,7 @@ function pictureLayer(item, fill, drawn, opts, nextId) {
     if (outline) layer.style.clipPath = `path('${outline}')`;
   }
   const img = document.createElement('img');
-  img.alt = '';
+  img.alt = alt;
   img.draggable = false;
   img.src = url;
   const frame = stretchFrame(fill, item.w, item.h);
@@ -1093,12 +1105,11 @@ const AUDIO_BAR = { w: 240, h: 36, gap: 4 };
 function clipPlayer(el, item, opts) {
   const src = item.clip.path ? opts.mediaUrl?.(item.clip.path) : null;
   if (!src) {
-    const missing = document.createElement('div');
-    missing.className = 'doc-missing';
-    el.replaceChildren(missing);
+    el.replaceChildren(missingBox(item.alt));
     return el;
   }
   const player = document.createElement(item.clip.kind === 'audio' ? 'audio' : 'video');
+  if (item.alt) player.setAttribute('aria-label', item.alt);
   player.controls = true;
   player.preload = 'metadata';
   player.src = src;
@@ -1152,12 +1163,9 @@ function drawItem(item, opts, nextId, frame = SLIDE_FRAME, at = { x: 0, y: 0 }) 
     case 'chart': {
       const el = box('sd-item', item);
       const chart = opts.chartNode?.(item.path, item.w, item.h, item) || null;
-      if (chart) el.append(chart);
-      else {
-        const missing = document.createElement('div');
-        missing.className = 'doc-missing';
-        el.append(missing);
-      }
+      // The chart's own alt text says more than the name its title gives it.
+      if (chart && item.alt) chart.setAttribute('aria-label', item.alt);
+      el.append(chart || missingBox(item.alt));
       return el;
     }
     case 'ink': {
@@ -1176,7 +1184,8 @@ function drawItem(item, opts, nextId, frame = SLIDE_FRAME, at = { x: 0, y: 0 }) 
     case 'picture': {
       const el = box('sd-item', item);
       const drawn = drawGeometry(item.geometry, item.w, item.h);
-      const layer = pictureLayer(item, item.fill, drawn, opts, nextId);
+      // A video's or sound's alt text goes on its player (clipPlayer), not on its poster too.
+      const layer = pictureLayer(item, item.fill, drawn, opts, nextId, item.clip ? '' : item.alt || '');
       const soft = softEdgeMask(item.effects?.softEdge, item.w, item.h);
       if (soft) {
         layer.style.webkitMaskImage = soft.image;

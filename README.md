@@ -22,6 +22,9 @@ as code.
   Express) fonts Google Slides saves.
 - **Pictures** (cropped, recoloured, clipped to their shape, SVG too),
   **tables** with their table styles, **groups**, **connectors**, **pen ink**.
+- **Alt text** for screen readers: a picture's, video's or chart's
+  description from PowerPoint. Pictures marked decorative, or with no
+  description, are skipped.
 - **Charts**, drawn from their own numbers: column, bar, line, area, pie,
   doughnut, scatter, bubble, radar and stock charts.
 - **SmartArt** (from the drawing PowerPoint saves beside it), **WordArt**
