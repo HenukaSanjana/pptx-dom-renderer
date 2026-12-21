@@ -1,0 +1,43 @@
+{
+  "name": "pptx-dom-renderer",
+  "version": "0.1.0",
+  "description": "Draws PowerPoint (.pptx) slides in the browser as real HTML and SVG: selectable text, sharp shapes, no server.",
+  "keywords": [
+    "pptx",
+    "powerpoint",
+    "slides",
+    "presentation",
+    "viewer",
+    "renderer",
+    "ooxml",
+    "svg"
+  ],
+  "license": "MIT",
+  "author": "P. A. Henuka Sanjana",
+  "homepage": "https://github.com/HenukaSanjana/pptx-dom-renderer#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HenukaSanjana/pptx-dom-renderer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HenukaSanjana/pptx-dom-renderer/issues"
+  },
+  "type": "module",
+  "exports": "./src/index.js",
+  "files": [
+    "src",
+    "THIRD-PARTY-NOTICES.md",
+    "licenses"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "jszip": "^3.10.2"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "vitest": "^5.1.2"
+  }
+}
