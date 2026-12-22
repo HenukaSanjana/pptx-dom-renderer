@@ -1,6 +1,6 @@
 {
   "name": "pptx-dom-renderer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Draws PowerPoint (.pptx) slides in the browser as real HTML and SVG: selectable text, sharp shapes, no server.",
   "keywords": [
     "pptx",
