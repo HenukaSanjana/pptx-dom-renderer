@@ -16,6 +16,13 @@ describe('numberLabel', () => {
     ['romanLcPeriod', 1999, 'mcmxcix.'],
     ['ea1ChsPlain', 21, '二十一'],
     ['circleNumDbPlain', 3, '③'],
+    ['circleNumDbPlain', 25, '25'], // past the circled numbers there are
+    ['circleNumWdBlackPlain', 12, '⓬'],
+    ['arabicDbPeriod', 7, '７．'],
+    ['ea1JpnKorPeriod', 10, '十．'],
+    ['thaiNumPeriod', 5, '๕.'],
+    ['hindiNumParenR', 2, '२)'],
+    ['hebrew2Minus', 2, 'ב-'],
   ])('%s, number %i → %s', (style, n, expected) => {
     expect(numberLabel(style, n)).toBe(expected);
   });
@@ -47,5 +54,29 @@ describe('listCounter', () => {
   test('respects a list that starts at another number', () => {
     const counter = listCounter();
     expect(counter.next(0, { type: 'arabicPeriod', startAt: 5 })).toBe(5);
+  });
+});
+
+describe('counting as PowerPoint does', () => {
+  const num = { type: 'arabicPeriod', startAt: 1 };
+  const alpha = { type: 'alphaLcPeriod', startAt: 1 };
+
+  test('on past deeper levels, and again from 1 after a line with no number', () => {
+    const c = listCounter();
+    const seen = [
+      c.next(0, num), c.next(0, num),
+      c.next(1, alpha), c.next(1, alpha),
+      c.next(1, null),
+      c.next(1, alpha), c.next(1, alpha),
+      c.next(0, num), c.next(0, num),
+    ];
+    expect(seen).toEqual([1, 2, 1, 2, null, 1, 2, 3, 4]);
+  });
+
+  test('again for a new start number, and a shallower line ends the deeper count', () => {
+    const c = listCounter();
+    const from5 = { type: 'arabicPeriod', startAt: 5 };
+    expect([c.next(0, num), c.next(0, from5), c.next(0, from5)]).toEqual([1, 5, 6]);
+    expect([c.next(1, alpha), c.next(0, num), c.next(1, alpha)]).toEqual([1, 1, 1]);
   });
 });

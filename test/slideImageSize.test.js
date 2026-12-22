@@ -39,3 +39,25 @@ describe('imageSize', () => {
     expect(imageSize(null)).toBeNull();
   });
 });
+
+describe('a picture with its resolution saved', () => {
+  const be32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  const chunk = (type, data) => [...be32(data.length), ...[...type].map((c) => c.charCodeAt(0)), ...data, 0, 0, 0, 0];
+
+  test('a PNG at 300 dots per inch', () => {
+    const size = imageSize(new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ...chunk('IHDR', [...be32(300), ...be32(150), 8, 6, 0, 0, 0]),
+      ...chunk('pHYs', [...be32(11811), ...be32(11811), 1]),
+      ...chunk('IDAT', [0]),
+    ]));
+    expect(size.w).toBeCloseTo(72, 1);
+    expect(size.h).toBeCloseTo(36, 1);
+  });
+
+  test('a JPEG at 144 dots per inch', () => {
+    const jfif = [0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 1, 0, 144, 0, 144, 0, 0];
+    const frame = [0xff, 0xc0, 0, 17, 8, 0, 72, 0, 144, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1];
+    expect(imageSize(new Uint8Array([0xff, 0xd8, ...jfif, ...frame, 0, 0, 0, 0]))).toEqual({ w: 72, h: 36 });
+  });
+});
