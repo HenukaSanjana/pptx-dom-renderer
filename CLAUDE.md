@@ -37,7 +37,7 @@ Every model is read when the deck opens. Pictures, media and charts are read onl
 
 Other parts:
 
-- **Charts:** `src/officeChartSvg.js` is separate from the slide model. It takes a parsed chart part and a size, and returns an SVG string, or `null` for a kind it can't draw. Its `kid` / `kids` helpers look in the chart namespace unless given another, so pass `A` for DrawingML elements such as `bodyPr`. Elsewhere, use the helpers in `slides/slideXml.js`.
+- **Charts:** `src/officeChartSvg.js` is separate from the slide model, and `chartSvg` is public: apps call it with charts from Word and Excel files too, so its options stay optional and its markup stays escaped. It takes a parsed chart part and a size, and returns an SVG string, or `null` for a kind it can't draw. Its `kid` / `kids` helpers look in the chart namespace unless given another, so pass `A` for DrawingML elements such as `bodyPr`. Elsewhere, use the helpers in `slides/slideXml.js`.
 - **Preset shapes and WordArt bends:** definitions in `src/data/officePresetGeometry.js`, evaluated by `src/presetEval.js`. The data file is generated: never edit it by hand.
 
 ### Rules that span files

@@ -108,6 +108,33 @@ export const LINK_ATTR: 'data-doc-href';
 /** Removes whatever could run, frame or load something from drawn slides, in place. */
 export function cleanSlideMarkup(root: Element | DocumentFragment): void;
 
+// ── A chart on its own ──────────────────────────────────────────────────────
+
+export interface FontChoice { size: number; family?: string; bold?: boolean; italic?: boolean }
+
+export interface ChartOptions {
+  /** Pixels per point, for the chart's words and lines: 1 by default, as on a slide; `96 / 72` for a page laid out in CSS pixels. */
+  ptPx?: number;
+  /** The document theme's colours, as `{ dk1: 'rrggbb', accent1: 'rrggbb', … }`. Office's own without it. */
+  scheme?: Record<string, string>;
+  /** The slide's colour map, as `{ tx1: 'lt1', bg1: 'dk1', … }`. The standard one without it. */
+  map?: Record<string, string>;
+  /** A typeface named in the chart as a CSS font list; `''` asks for the chart's main face, `'+mj-lt'` and `'+mn-lt'` for the theme's heading and body faces. An empty answer falls back to Calibri or its closest twin. */
+  face?: (typeface: string) => string;
+  /** A text's width in pixels, for where words wrap and labels fit. Estimated without it. */
+  measure?: (text: string, font: FontChoice) => number | null;
+}
+
+/**
+ * Draw one chart from a `.pptx`, `.docx` or `.xlsx`: its chart part
+ * (`ppt/charts/chart1.xml`, `word/charts/chart1.xml`, …) parsed as XML, at
+ * `width` × `height` pixels.
+ *
+ * @returns SVG markup, the file's words escaped; `null` for a kind of chart it
+ * can't draw, or one with nothing in it.
+ */
+export function chartSvg(chart: XMLDocument | null, width: number, height: number, options?: ChartOptions): string | null;
+
 // ── The stages underneath ───────────────────────────────────────────────────
 // For a host that draws its own way. The deepest details are left as `any`;
 // the files in src/slides/ describe them.
@@ -231,8 +258,6 @@ export function readSlideModel(layers: SlideLayers, options?: {
   defaultTextStyle?: Element | null;
   tableStyles?: (id: string) => Element | null;
 }): SlideModel;
-
-export interface FontChoice { size: number; family?: string; bold?: boolean; italic?: boolean }
 
 export interface DrawOptions {
   /** The slide size in points. */

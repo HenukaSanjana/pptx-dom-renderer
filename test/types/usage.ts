@@ -2,7 +2,7 @@
 // package the way an app would, by its name. Under each `@ts-expect-error` is
 // a mistake the types must catch; the check fails if one is let through.
 import {
-  cleanSlideMarkup, closePptxDocument, drawSlide, LINK_ATTR, loadSlideLayers, openPptxDocument, openSlidePackage,
+  chartSvg, cleanSlideMarkup, closePptxDocument, drawSlide, LINK_ATTR, loadSlideLayers, openPptxDocument, openSlidePackage,
   PptxError, readSlideModel, showPptx, SLIDE_CSS,
   type PptxErrorCode, type PptxViewer, type SlideItem,
 } from 'pptx-dom-renderer';
@@ -66,6 +66,21 @@ export async function layOut(): Promise<void> {
   const ratio: number = deck.aspects[0]! + deck.height / deck.width;
   console.log(ratio, `[${LINK_ATTR}]`, SLIDE_CSS + deck.css);
   closePptxDocument(deck);
+}
+
+// ── A chart on its own ──
+export function drawChart(xml: string): void {
+  const chart = new DOMParser().parseFromString(xml, 'application/xml');
+  const svg: string | null = chartSvg(chart, 480, 270, {
+    ptPx: 96 / 72, scheme: { accent1: '4472c4' }, face: (name) => name || 'Arial', measure: (text, { size }) => text.length * size,
+  });
+  element.innerHTML = svg ?? '';
+  chartSvg(chart, 480, 270);
+  // @ts-expect-error: the part must be parsed first
+  chartSvg(xml, 480, 270);
+  // @ts-expect-error: it may be a chart that can't be drawn
+  const always: string = chartSvg(chart, 480, 270);
+  console.log(always);
 }
 
 // ── The stages underneath ──

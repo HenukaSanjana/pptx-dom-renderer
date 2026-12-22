@@ -23,6 +23,7 @@
     "url": "https://github.com/HenukaSanjana/pptx-dom-renderer/issues"
   },
   "type": "module",
+  "sideEffects": false,
   "types": "./src/index.d.ts",
   "exports": {
     "types": "./src/index.d.ts",

@@ -891,7 +891,7 @@ const labelOf = (s, i) => s.pointLabels.get(i) || s.labels;
 // ── Category charts: columns, bars, lines, areas, stock ──
 
 function drawCategory(layers, area, ctx) {
-  const { px, look, measure, text, wrap, clipTo, pointPaint } = ctx;
+  const { px, look, measure, text, wrap, pointPaint } = ctx;
   const first = layers[0];
   const { cat: catAx, val: valAx } = axesOf(first.group, ctx.plotEl);
   const bars = layers.find((l) => l.kind === 'barChart');

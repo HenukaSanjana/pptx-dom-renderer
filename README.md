@@ -322,6 +322,38 @@ Two CSS custom properties, set on the shadow root's host element:
 
 Hidden slides are drawn faded; their page has the class `is-hidden`.
 
+## Charts on their own
+
+`chartSvg` draws a single chart, without the slide around it. Office keeps
+charts the same way in every program, so it draws one from a Word or an Excel
+file too. Give it the chart's own part of the file, read as XML, and a size:
+
+```js
+import JSZip from 'jszip';
+import { chartSvg } from 'pptx-dom-renderer';
+
+const zip = await JSZip.loadAsync(file); // a .docx here
+const xml = await zip.file('word/charts/chart1.xml').async('string');
+const chart = new DOMParser().parseFromString(xml, 'application/xml');
+
+const svg = chartSvg(chart, 480, 270, { ptPx: 96 / 72 });
+if (svg) document.querySelector('#chart').innerHTML = svg;
+```
+
+(PowerPoint keeps its charts in `ppt/charts/`, Excel in `xl/charts/`.)
+
+It gives back SVG markup, with the file's words escaped, or `null` for a kind
+of chart it can't draw: surface charts, and the kinds added in 2016 (waterfall,
+treemap, sunburst, …). The options:
+
+| Option | What it is |
+| --- | --- |
+| `ptPx` | Pixels per point, for the chart's words and lines. `1` by default, as on a slide; use `96 / 72` where sizes are CSS pixels, as above. |
+| `scheme` | The document theme's colours, `{ dk1: '000000', accent1: '4472c4', … }`. Office's own by default. |
+| `map` | The slide's colour map, `{ tx1: 'lt1', bg1: 'dk1', … }`. |
+| `face` | `(typeface) => string`: a CSS font list for a typeface the chart names. `''` asks for its main face. |
+| `measure` | `(text, { size, family, bold, italic }) => number`: a text's width in pixels, so words wrap and labels fit exactly. Estimated by default. |
+
 ## The stages underneath
 
 For a host that wants to draw its own way, the steps are exported too:
