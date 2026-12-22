@@ -1,8 +1,12 @@
+import katex from 'katex';
+import 'katex/dist/katex.min.css'; // KaTeX's fonts, for the page
+import katexCss from 'katex/dist/katex.min.css?inline'; // its styles, for the slides
 import { showPptx } from '../src/index.js';
 
 // The decks the screenshot tests use. (Written out one by one: that is how
 // Vite finds the files to put beside the built page.)
 const SAMPLES = {
+  Showcase: new URL('../test/fixtures/showcase.pptx', import.meta.url),
   'Shapes and colours': new URL('../test/fixtures/shapes-and-colours.pptx', import.meta.url),
   'Text, bullets and notes': new URL('../test/fixtures/text-and-bullets.pptx', import.meta.url),
   Table: new URL('../test/fixtures/table.pptx', import.meta.url),
@@ -20,7 +24,7 @@ async function show(name, read) {
   message.textContent = `Opening ${name}…`;
   let text;
   try {
-    const viewer = await showPptx(await read(), slides, { notes: notes.checked });
+    const viewer = await showPptx(await read(), slides, { notes: notes.checked, katex, katexCss });
     if (turn !== asked) return;
     shown = { name, read, viewer };
     const count = viewer.deck.slides.length;

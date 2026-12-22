@@ -9,11 +9,11 @@ const message = (page) => page.locator('#message');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/demo/index.html');
-  await expect(message(page)).toHaveText('Shapes and colours: 1 slide');
+  await expect(message(page)).toHaveText('Showcase: 7 slides');
 });
 
 test('starts with a sample, and shows the others', async ({ page }) => {
-  await expect(slides(page).locator('.sd-slide')).toHaveCount(1);
+  await expect(slides(page).first().getByText('Slides, drawn in your browser')).toBeVisible();
   await page.getByLabel('sample').selectOption('Table');
   await expect(message(page)).toHaveText('Table: 1 slide');
   await expect(slides(page).getByText('Banana')).toBeVisible();
@@ -45,5 +45,5 @@ test('opens a dropped file', async ({ page }) => {
 test('says why a file cannot be opened, and keeps the slides that are there', async ({ page }) => {
   await page.getByLabel('Open').setInputFiles('package.json');
   await expect(message(page)).toHaveText('Could not open package.json. This is not a PowerPoint file.');
-  await expect(slides(page)).toHaveCount(1);
+  await expect(slides(page)).toHaveCount(7);
 });
