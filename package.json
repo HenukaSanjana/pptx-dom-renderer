@@ -30,6 +30,7 @@
     "licenses"
   ],
   "scripts": {
+    "demo": "vite --port 5180 --open demo/index.html",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:visual": "playwright test",

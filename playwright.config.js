@@ -7,9 +7,10 @@ export default defineConfig({
   // One browser, so every picture is taken the same way.
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   use: { baseURL: `http://localhost:${PORT}` },
-  // Starts Vite before the tests and stops it after.
+  // Starts Vite before the tests and stops it after. (`--bypass-lock`: Vite
+  // otherwise refuses to start while `npm run demo` is open.)
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
+    command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}/test/visual/index.html`,
     reuseExistingServer: !process.env.CI,
   },
