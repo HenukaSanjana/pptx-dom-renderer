@@ -38,7 +38,7 @@
         viewer = await showPptx(file.files[0], slides, { notes: notes.checked });
         message.textContent = `${file.files[0].name}: ${viewer.deck.slides.length} slides`;
       } catch (error) {
-        message.textContent = `Could not open this file: ${error.message}`;
+        message.textContent = `Could not open ${file.files[0].name}. ${error.message}`;
       }
     }
 

@@ -9,6 +9,21 @@ const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships
 
 export const sampleDeck = (name) => new Uint8Array(readFileSync(`test/fixtures/${name}`));
 
+/**
+ * An Office file of the kind before .pptx (or a locked .pptx, which is put
+ * inside one): its opening bytes and the names of its parts, nothing more.
+ */
+export function oldOfficeFile(parts) {
+  const bytes = new Uint8Array(512 + 128 * (parts.length + 1));
+  bytes.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  ['Root Entry', ...parts].forEach((name, i) => {
+    const at = 512 + 128 * i;
+    [...name].forEach((letter, j) => { bytes[at + j * 2] = letter.charCodeAt(0); });
+    bytes[at + 64] = (name.length + 1) * 2;
+  });
+  return bytes;
+}
+
 // A text box whose one run is a link, as PowerPoint saves it.
 const linkShape = (id, { text, action = '' }) => `
   <p:sp>

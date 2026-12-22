@@ -92,7 +92,7 @@ describe('showing another file in the same container', () => {
 
   test('a file that cannot be opened leaves the shown deck as it was', async () => {
     await showPptx(TEXT, container);
-    await expect(showPptx(new Uint8Array([1, 2, 3, 4]), container)).rejects.toThrow();
+    await expect(showPptx(new Uint8Array([1, 2, 3, 4]), container)).rejects.toMatchObject({ code: 'not-a-presentation' });
     expect(hosts()).toHaveLength(3);
   });
 });

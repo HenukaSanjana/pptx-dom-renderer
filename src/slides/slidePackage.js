@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { parseXml, readRels, relsPathOf } from '../pptxDeck.js';
+import { notZipCode, PptxError } from '../pptxError.js';
 import { tableStyleFinder } from './slideTableStyles.js';
 import { emuAttr, find, kid, kids, relId, str } from './slideXml.js';
 
@@ -24,12 +25,17 @@ const isZip = (data) => {
 const unpackedSize = (file) => file?._data?.uncompressedSize ?? 0;
 
 /**
- * Open a .pptx (an ArrayBuffer). Throws for a file that is not a presentation
- * or has no slides.
+ * Open a .pptx (an ArrayBuffer). Throws a `PptxError`, its `code` saying why,
+ * for a file that can't be opened or has no slides.
  */
 export async function openSlidePackage(data) {
-  if (!isZip(data)) throw new Error('This is not a PowerPoint file.');
-  const zip = await JSZip.loadAsync(data);
+  if (!isZip(data)) throw new PptxError(notZipCode(new Uint8Array(data)));
+  let zip;
+  try {
+    zip = await JSZip.loadAsync(data);
+  } catch (cause) {
+    throw new PptxError('damaged', { cause });
+  }
   const xmlCache = new Map();
   const relsCache = new Map();
 
@@ -64,13 +70,17 @@ export async function openSlidePackage(data) {
   };
 
   const PRES = 'ppt/presentation.xml';
+  if (!zip.file(PRES)) throw new PptxError('not-a-presentation'); // a Word file, an Excel file, any other zip
   const presDoc = await xml(PRES);
   const presRels = await rels(PRES);
   const pres = presDoc?.documentElement;
-  const slidePaths = kids(kid(pres, 'sldIdLst'), 'sldId')
+  if (!pres) throw new PptxError('damaged');
+  const slideIds = kids(kid(pres, 'sldIdLst'), 'sldId');
+  const slidePaths = slideIds
     .map((el) => presRels.get(relId(el))?.target)
     .filter((target) => target && zip.file(target));
-  if (!slidePaths.length) throw new Error('The presentation has no slides.');
+  // Slides it lists but doesn't hold are lost, not absent.
+  if (!slidePaths.length) throw new PptxError(slideIds.length ? 'damaged' : 'no-slides');
 
   const size = kid(pres, 'sldSz');
   const width = emuAttr(size, 'cx', 0) || DEFAULT_SIZE.width;

@@ -311,8 +311,8 @@ async function readBytes(file) {
  * Opening reads every slide's model and loads the fonts saved inside;
  * pictures, videos, sounds and charts are read as their slide is drawn. Every
  * drawn slide is cleaned all the same (`cleanSlideMarkup`): no handler, no
- * frame or script, no address that leaves the file. Throws for a file that is
- * not a presentation, or has no slides.
+ * frame or script, no address that leaves the file. Throws a `PptxError`
+ * (pptxError.js) for a file that can't be opened: its `code` says why.
  */
 export async function openPptxDocument(file, options = {}) {
   const data = await readBytes(file);

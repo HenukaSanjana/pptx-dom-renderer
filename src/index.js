@@ -8,6 +8,7 @@ export { showPptx } from './viewer.js';
 // deck made.
 export { closePptxDocument, openPptxDocument, SLIDE_CSS } from './presentation.js';
 export { cleanSlideMarkup, LINK_ATTR } from './pageParts.js';
+export { PptxError } from './pptxError.js';
 
 // The stages underneath, for a host that draws its own way: open the package,
 // load a slide's layers (layout, master, theme), read them into a plain slide

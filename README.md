@@ -112,6 +112,35 @@ Style it from your own page's CSS. Each slide is a `.pptx-slide` inside one
 .pptx-slide { margin: 0; }
 ```
 
+## When a file can't be opened
+
+`showPptx` and `openPptxDocument` throw a `PptxError`. Its `message` is plain
+English you can show as it is; its `code` is for your own words, or another
+language:
+
+```js
+import { PptxError, showPptx } from './pptx-dom-renderer/src/index.js';
+
+try {
+  await showPptx(file, container);
+} catch (error) {
+  if (!(error instanceof PptxError)) throw error;
+  if (error.code === 'password-protected') askForAnUnlockedCopy(); // yours to write
+  else showMessage(error.message);
+}
+```
+
+| `code` | The file |
+| --- | --- |
+| `password-protected` | Is locked, with a password or with restricted access. (Which kind of Office file is inside can't be seen.) |
+| `old-format` | Is an old `.ppt`, from before PowerPoint 2007. |
+| `not-a-presentation` | Is something else: a Word file, a picture, any other zip. |
+| `damaged` | Is empty, cut short, or has lost its slides. |
+| `no-slides` | Is a presentation with nothing in it. |
+
+One slide that can't be read is not an error: it becomes a grey box, and the
+rest of the deck opens.
+
 ## Laying the slides out yourself
 
 `showPptx` is built on `openPptxDocument`, which only draws: where the slides
@@ -164,8 +193,8 @@ A few things to know:
 ## The deck
 
 `openPptxDocument(file, options)` takes a `File`, a `Blob`, an `ArrayBuffer` or
-a typed array. It throws for a file that is not a presentation, or one with
-no slides. It returns:
+a typed array. It throws for [a file it can't open](#when-a-file-cant-be-opened).
+It returns:
 
 | Field | What it is |
 | --- | --- |
