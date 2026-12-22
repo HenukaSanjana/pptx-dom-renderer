@@ -1,0 +1,81 @@
+# Runs every test at each push and pull request. On main, once they all pass,
+# builds the demo page and puts it on GitHub Pages:
+# https://henukasanjana.github.io/pptx-dom-renderer/
+name: Tests and demo
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: # or by hand, from the Actions tab
+
+permissions:
+  contents: read
+
+# A newer push to the same branch takes over.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit tests and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:types
+
+  browser:
+    name: Browser tests
+    # Windows, as the saved screenshots are: text looks different elsewhere.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --only-shell chromium
+      - run: npm run test:visual
+      # What a failed screenshot looked like, to download from the run's page.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: screenshots
+          path: test-results
+          if-no-files-found: ignore
+
+  demo:
+    name: Publish the demo
+    needs: [test, browser]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run demo:build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: demo/dist
+      - id: deploy
+        uses: actions/deploy-pages@v5
