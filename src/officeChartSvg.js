@@ -48,6 +48,16 @@ const NONE = Object.freeze({ none: true });
 // An upright value axis keeps about one text height between its numbers, and
 // at most ten steps, as Office does.
 const STEP_ROOM = 1.1;
+// Where Office puts the parts of a chart that the file leaves to it, measured
+// on PowerPoint's own drawing of some 130 charts of many sizes. In points:
+const EDGE = 6; // the chart's edge to its title or legend
+const PLOT_GAP = 10.8; // clear space on each side of the plot
+const LABEL_EDGE = 6.7; // an axis's labels to the edge, the title or the legend
+// In heights of the text itself:
+const LINE = 1.15; // a line of it
+const LABEL_GAP = 0.85; // the plot to the labels beside it
+const LABEL_DROP = 0.56; // the plot to the labels under it
+const TICK = 0.29; // a tick mark's length
 
 const CATEGORY_KINDS = new Set(['barChart', 'lineChart', 'areaChart', 'stockChart']);
 const ROUND_KINDS = new Set(['pieChart', 'doughnutChart', 'ofPieChart']);
@@ -469,11 +479,12 @@ export function chartSvg(chartDoc, width, height, opts = {}) {
     body += `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" ${fillAttr(spaceFill)}${strokeAttr(spaceLine, px)}/>`;
   }
 
-  const pad = 6 * px;
-  let top = pad;
-  let bottom = H - pad;
-  let left = pad;
-  let right = W - pad;
+  // What the title and the legend leave free.
+  const edge = EDGE * px;
+  let top = 0;
+  let bottom = H;
+  let left = 0;
+  let right = W;
 
   // ── Title ──
   const titleEl = kid(chartEl, 'title');
@@ -487,14 +498,15 @@ export function chartSvg(chartDoc, width, height, opts = {}) {
     const st = look({ size: base.size * 1.2, bold: true, ...runLook(kid(titleEl, 'txPr'), colours), ...runLook(kid(kid(titleEl, 'tx'), 'rich'), colours) });
     const lines = titleLines.flatMap((l) => wrap(l, st, W * 0.9, 3)).slice(0, 4);
     const placed = manualBox(titleEl, W, H);
-    const lineH = st.px * 1.2;
+    const lineH = st.px * 1.12;
+    const margin = 1.55 * px;
     const cx = placed ? placed.x + Math.max(...lines.map((l) => measure(l, st))) / 2 : W / 2;
-    let y = (placed ? placed.y : top) + lineH / 2;
+    let y = (placed ? placed.y : edge) + margin + lineH / 2;
     for (const line of lines) {
       body += text(cx, y, line, st, { anchor: 'middle' });
       y += lineH;
     }
-    if (!placed && !isOn(titleEl, 'overlay')) top += lines.length * lineH + 4 * px;
+    if (!placed && !isOn(titleEl, 'overlay')) top = edge + lines.length * lineH + 2 * margin;
   }
 
   // ── Legend ──
@@ -514,11 +526,12 @@ export function chartSvg(chartDoc, width, height, opts = {}) {
     ).filter((_, i) => !hidden.has(i));
     const pos = valOf(legendEl, 'legendPos', 'r');
     const overlay = isOn(legendEl, 'overlay');
-    const keyW = st.px * 0.75;
+    const keyW = st.px * 0.62;
     const lineKey = st.px * 1.6;
+    const keyGap = st.px * 0.2;
     const keyOf = (e) => (e.line ? lineKey : keyW);
-    const entryW = (e) => keyOf(e) + st.px * 0.4 + measure(e.name, st);
-    const lineH = st.px * 1.35;
+    const entryW = (e) => keyOf(e) + keyGap + measure(e.name, st);
+    const lineH = st.px * 1.2 + 5.6 * px;
     const placed = manualBox(legendEl, W, H);
     const drawEntry = (e, x, y) => {
       let out = '';
@@ -527,13 +540,14 @@ export function chartSvg(chartDoc, width, height, opts = {}) {
       } else {
         out += `<rect x="${n2(x)}" y="${n2(y - keyW / 2)}" width="${n2(keyW)}" height="${n2(keyW)}" ${fillAttr(e.paint && !e.paint.none ? e.paint : null)}/>`;
       }
-      return out + text(x + keyOf(e) + st.px * 0.4, y, e.name, st);
+      return out + text(x + keyOf(e) + keyGap, y, e.name, st);
     };
     if (entries.length) {
       const vertical = placed ? (placed.h ?? 0) > (placed.w ?? 0) * 0.6 || pos === 'r' || pos === 'l' : pos === 'r' || pos === 'l' || pos === 'tr';
       if (vertical) {
-        const maxW = Math.min(W * 0.4, Math.max(...entries.map(entryW)));
-        const shown = entries.slice(0, Math.max(1, Math.floor((H - 2 * pad) / lineH)));
+        const before = st.px * 0.42;
+        const maxW = Math.min(W * 0.4, before + Math.max(...entries.map(entryW)) + 5 * px);
+        const shown = entries.slice(0, Math.max(1, Math.floor((H - 2 * edge) / lineH)));
         const totalH = shown.length * lineH;
         let x;
         let y;
@@ -541,60 +555,67 @@ export function chartSvg(chartDoc, width, height, opts = {}) {
           x = placed.x;
           y = placed.y + ((placed.h ?? totalH) - totalH) / 2;
         } else {
-          x = pos === 'l' ? left : right - maxW;
-          y = pos === 'tr' ? top : top + (bottom - top - totalH) / 2;
+          x = pos === 'l' ? edge : W - edge - maxW;
+          y = pos === 'tr' ? top + edge : top + (bottom - top - totalH) / 2;
         }
         for (const e of shown) {
-          body += drawEntry({ ...e, name: clipTo(e.name, st, maxW - keyOf(e) - st.px * 0.4) }, x, y + lineH / 2);
+          body += drawEntry({ ...e, name: clipTo(e.name, st, maxW - before - keyOf(e) - keyGap) }, x + before, y + lineH / 2);
           y += lineH;
         }
         if (!placed && !overlay) {
-          if (pos === 'l') left += maxW + 8 * px;
-          else right -= maxW + 8 * px;
+          if (pos === 'l') left = edge + maxW;
+          else right = W - edge - maxW;
         }
       } else {
-        // Rows, each centred, broken where the width runs out.
-        const avail = placed?.w || right - left;
-        const gap = st.px * 1.1;
-        const rows = [[]];
-        let used = 0;
-        for (const e of entries) {
-          const w = Math.min(entryW(e), avail);
-          if (rows[rows.length - 1].length && used + gap + w > avail) {
-            rows.push([]);
-            used = 0;
+        // One row, centred — its entries drawn closer if they must be — else
+        // even columns, as few as keep the number of rows.
+        const widths = entries.map(entryW);
+        const rowW = (gap) => widths.reduce((sum, w) => sum + w, 0) + gap * (entries.length - 1);
+        const room = placed?.w || W - 2 * edge;
+        const mid = placed ? placed.x + (placed.w || Math.min(rowW(st.px), room)) / 2 : W / 2;
+        const gap = [0.9, 0.6].map((g) => g * st.px).find((g) => rowW(g) + g <= room + px);
+        const spots = []; // each entry's place: its x, its row and its width
+        if (gap !== undefined || entries.length === 1) {
+          const own = Math.min(rowW(gap || 0), room);
+          let x = mid - own / 2 + st.px * 0.42 - 2.5 * px;
+          for (const w of widths) {
+            spots.push({ x, row: 0, w: Math.min(w, room) });
+            x += w + (gap || 0);
           }
-          rows[rows.length - 1].push({ e, w });
-          used += (rows[rows.length - 1].length > 1 ? gap : 0) + w;
+        } else {
+          const widest = Math.max(...widths) + st.px * 0.3;
+          const most = Math.max(1, Math.floor(room / widest));
+          const columns = Math.ceil(entries.length / Math.ceil(entries.length / most));
+          const pitch = Math.min(widest, room / columns);
+          entries.forEach((_, i) => spots.push({
+            x: mid + (i % columns - columns / 2) * pitch + st.px * 0.3, row: Math.floor(i / columns), w: pitch - st.px * 0.3,
+          }));
         }
-        const shownRows = rows.slice(0, 3);
-        const totalH = shownRows.length * lineH;
-        let y = placed ? placed.y : pos === 't' ? top : bottom - totalH;
-        for (const row of shownRows) {
-          const rowW = row.reduce((a, r) => a + r.w, 0) + gap * (row.length - 1);
-          let x = placed ? placed.x + (avail - rowW) / 2 : left + (right - left - rowW) / 2;
-          for (const { e, w } of row) {
-            body += drawEntry({ ...e, name: clipTo(e.name, st, w - keyOf(e) - st.px * 0.4) }, x, y + lineH / 2);
-            x += w + gap;
-          }
-          y += lineH;
-        }
+        const rows = Math.min(3, spots[spots.length - 1].row + 1);
+        const totalH = rows * lineH;
+        const y = placed ? placed.y + ((placed.h ?? totalH) - totalH) / 2 : pos === 't' ? top + edge : H - edge - totalH;
+        entries.forEach((e, i) => {
+          const { x, row, w } = spots[i];
+          if (row < rows) body += drawEntry({ ...e, name: clipTo(e.name, st, w - keyOf(e) - keyGap) }, x, y + lineH * (row + 0.5));
+        });
         if (!placed && !overlay) {
-          if (pos === 't') top += totalH + 4 * px;
-          else bottom -= totalH + 4 * px;
+          if (pos === 't') top += edge + totalH;
+          else bottom = H - edge - totalH;
         }
       }
     }
   }
 
   // ── The plot area ──
-  let area = { x: left, y: top, w: right - left, h: bottom - top };
+  // `gap`, `edge`: the space kept clear inside it, round the plot and past an
+  // axis's labels — none when the file placed the plot itself.
+  let area = { x: left, y: top, w: right - left, h: bottom - top, gap: PLOT_GAP * px, edge: LABEL_EDGE * px };
   const placedPlot = manualBox(plotEl, W, H);
-  if (placedPlot && placedPlot.w > 10 && placedPlot.h > 10) area = { x: placedPlot.x, y: placedPlot.y, w: placedPlot.w, h: placedPlot.h, inner: placedPlot.inner };
+  if (placedPlot && placedPlot.w > 10 && placedPlot.h > 10) area = { x: placedPlot.x, y: placedPlot.y, w: placedPlot.w, h: placedPlot.h, inner: placedPlot.inner, gap: 0, edge: 0 };
   if (area.w < 20 || area.h < 20) return null;
   const plotFill = fillOf(kid(plotEl, 'spPr'), colours);
   const plotLine = lineOf(kid(plotEl, 'spPr'), colours);
-  const ctx = { px, colours, look, measure, text, wrap, clipTo, pointPaint, auto, chartEl, plotEl, plotFill, plotLine };
+  const ctx = { W, H, px, colours, look, measure, text, wrap, clipTo, pointPaint, auto, chartEl, plotEl, plotFill, plotLine };
   body += round ? drawRound(layers[0], area, ctx)
     : xy ? drawXY(layers, area, ctx)
       : radar ? drawRadar(layers[0], area, ctx)
@@ -700,6 +721,31 @@ function axisLook(ax, ctx) {
   return ctx.look(runLook(kid(ax, 'txPr'), ctx.colours));
 }
 
+// The room an axis takes at the plot's side or under it: `labels` is `{ shown,
+// st, width | lines, title }`.
+const titleRoom = (title, px) => (title ? title.st.px * 1.12 + 9.3 * px : 0);
+const labelsBeside = ({ shown, st, width }) => (shown ? width + st.px * LABEL_GAP : 0);
+const labelsBelow = ({ shown, st, lines = 1 }) => (shown ? st.px * (LINE * lines + LABEL_DROP) : 0);
+const roomBeside = (labels, area, px) => (labels.shown ? area.edge : area.gap) + labelsBeside(labels) + titleRoom(labels.title, px);
+const roomBelow = (labels, area, px) => (labels.shown ? area.edge : area.gap) + labelsBelow(labels) + titleRoom(labels.title, px);
+// Over the plot, half of the top number of an upright axis.
+const roomAbove = (labels, area, px) => (labels.shown ? Math.max(area.gap, labels.st.px * (LINE / 2) + (area.gap ? 4.6 * px : 0)) : area.gap);
+// The middle of the first line of labels under the plot.
+const labelLine = (st, plot, k = 0) => plot.y + plot.h + st.px * (1.19 + LINE * k);
+
+// An axis's title: turned, left of its labels, or under them.
+function titleBeside(labels, plot, { px, text, clipTo }) {
+  const { title } = labels;
+  if (!title) return '';
+  const x = plot.x - labelsBeside(labels) - title.st.px * 0.43 - 4.3 * px;
+  return text(x, plot.y + plot.h / 2, clipTo(title.text, title.st, plot.h), title.st, { anchor: 'middle', rotate: -90 });
+}
+function titleBelow(labels, plot, { px, text }) {
+  const { title } = labels;
+  if (!title) return '';
+  return text(plot.x + plot.w / 2, plot.y + plot.h + labelsBelow(labels) + title.st.px * 0.64 + 3.2 * px, title.text, title.st, { anchor: 'middle' });
+}
+
 function gridLine(ax, ctx) {
   const grid = kid(ax, 'majorGridlines');
   if (!grid) return null;
@@ -717,13 +763,13 @@ function axisLine(ax, ctx) {
 
 // An axis's tick marks: short lines across it (`at`) at each of `spots`,
 // pointing away from the plot ('out'), into it ('in') or both ('cross').
-const TICK = 3.5; // points
-
-function tickMarks(ax, line, at, spots, upright, { px }) {
+function tickMarks(ax, line, at, spots, upright, ctx) {
+  const { px } = ctx;
   const kind = valOf(ax, 'majorTickMark', 'none');
   if (!line || kind === 'none') return '';
-  const out = kind === 'in' ? 0 : TICK * px;
-  const into = kind === 'out' ? 0 : TICK * px;
+  const length = TICK * axisLook(ax, ctx).px;
+  const out = kind === 'in' ? 0 : length;
+  const into = kind === 'out' ? 0 : length;
   return spots.map((spot) => (upright
     ? `<line x1="${n2(at - out)}" x2="${n2(at + into)}" y1="${n2(spot)}" y2="${n2(spot)}"${strokeAttr(line, px)}/>`
     : `<line x1="${n2(spot)}" x2="${n2(spot)}" y1="${n2(at - into)}" y2="${n2(at + out)}"${strokeAttr(line, px)}/>`)).join('');
@@ -793,13 +839,13 @@ function seriesLine(s, d, px, widthPt = 2.25) {
 }
 
 // One data label's words.
-function labelWords(cfg, { value, cat, ser, pct, format }) {
+function labelWords(cfg, { value, cat, ser, pct, format }, sep = ', ') {
   const parts = [];
   if (cfg.ser && ser) parts.push(ser);
   if (cfg.cat && cat !== undefined && cat !== '') parts.push(String(cat));
   if (cfg.val && Number.isFinite(value)) parts.push(formatNumber(value, cfg.format || format || 'General'));
   if (cfg.pct && Number.isFinite(pct)) parts.push(formatNumber(pct, cfg.format && /%/.test(cfg.format) ? cfg.format : '0%'));
-  return parts.join(cfg.sep ?? ', ');
+  return parts.join(cfg.sep ?? sep);
 }
 
 const labelOf = (s, i) => s.pointLabels.get(i) || s.labels;
@@ -868,28 +914,25 @@ function drawCategory(layers, area, ctx) {
 
   // Room for the axes' labels and titles, unless the file placed the inner plot.
   const plot = { ...area };
-  const titleRoom = (t) => (t ? t.st.px * 1.4 : 0);
   // A first guess at the range, for the labels' width.
   const guess = scaleOf(values, valAx, horizontal ? area.w : area.h, horizontal ? valSt.px * 4 : valSt.px * STEP_ROOM, { percent, fromZero: true });
-  const valLabelW = valShown ? Math.max(...guess.ticks.map((v) => measure(formatNumber(v, fmt), valSt))) + 5 * px : 0;
-  let catLines = 1;
+  const valWidths = guess.ticks.map((v) => measure(formatNumber(v, fmt), valSt));
+  const valLabels = { shown: valShown, st: valSt, title: valTitle, width: Math.max(...valWidths) };
+  const catLabels = { shown: catShown, st: catSt, title: catTitle, width: Math.min(area.w * 0.35, Math.max(1, ...cats.map((c) => measure(c, catSt)))), lines: 1 };
+  const [beside, below] = horizontal ? [catLabels, valLabels] : [valLabels, catLabels];
   if (!area.inner) {
-    if (horizontal) {
-      const catW = catShown ? Math.min(area.w * 0.35, Math.max(1, ...cats.map((c) => measure(c, catSt))) + 6 * px) : 0;
-      plot.x += catW + titleRoom(catTitle);
-      plot.w -= catW + titleRoom(catTitle);
-      plot.h -= (valShown ? valSt.px * 1.5 : 0) + titleRoom(valTitle);
-    } else {
-      plot.x += valLabelW + titleRoom(valTitle);
-      plot.w -= valLabelW + titleRoom(valTitle);
-      const band = plot.w / count;
-      if (catShown) catLines = Math.max(1, ...cats.map((c) => wrap(c, catSt, band * 0.95, 3).length));
-      plot.h -= (catShown ? catSt.px * (1.25 * catLines + 0.4) : 0) + titleRoom(catTitle);
-    }
+    const halfLast = horizontal && valShown ? valWidths[valWidths.length - 1] / 2 : 0;
+    const room = roomBeside(beside, area, px);
+    plot.x += room;
+    plot.w -= room + area.gap + halfLast;
+    if (!horizontal && catShown) catLabels.lines = Math.max(1, ...cats.map((c) => wrap(c, catSt, (plot.w / count) * 0.95, 3).length));
+    const above = horizontal ? area.gap : roomAbove(valLabels, area, px);
+    plot.y += above;
+    plot.h -= above + roomBelow(below, area, px);
   }
   if (plot.w < 10 || plot.h < 10) return '';
 
-  const range = scaleOf(values, valAx, horizontal ? plot.w : plot.h, horizontal ? Math.max(valLabelW * 1.6, valSt.px * 3) : valSt.px * STEP_ROOM, { percent, fromZero: true });
+  const range = scaleOf(values, valAx, horizontal ? plot.w : plot.h, horizontal ? Math.max((valLabels.width + 5 * px) * 1.6, valSt.px * 3) : valSt.px * STEP_ROOM, { percent, fromZero: true });
   const span = range.hi - range.lo;
   const length = horizontal ? plot.w : plot.h;
   const along = (v) => {
@@ -915,8 +958,8 @@ function drawCategory(layers, area, ctx) {
     if (valShown) {
       const words = formatNumber(v, fmt);
       out += horizontal
-        ? text(at, plot.y + plot.h + valSt.px * 0.9, words, valSt, { anchor: 'middle' })
-        : text(plot.x - 5 * px, at, words, valSt, { anchor: 'end' });
+        ? text(at, labelLine(valSt, plot), words, valSt, { anchor: 'middle' })
+        : text(plot.x - valSt.px * LABEL_GAP, at, words, valSt, { anchor: 'end' });
     }
   });
   const catGrid = gridLine(catAx, ctx);
@@ -931,25 +974,16 @@ function drawCategory(layers, area, ctx) {
   if (catShown) {
     cats.forEach((c, i) => {
       if (horizontal) {
-        out += text(plot.x - 5 * px, centre(i), clipTo(c, catSt, area.w * 0.35), catSt, { anchor: 'end' });
+        out += text(plot.x - catSt.px * LABEL_GAP, centre(i), clipTo(c, catSt, area.w * 0.35), catSt, { anchor: 'end' });
       } else {
         const lines = wrap(c, catSt, band * 0.95, 3);
         lines.forEach((line, k) => {
-          out += text(centre(i), plot.y + plot.h + catSt.px * (0.85 + 1.25 * k), line, catSt, { anchor: 'middle' });
+          out += text(centre(i), labelLine(catSt, plot, k), line, catSt, { anchor: 'middle' });
         });
       }
     });
   }
-  if (valTitle) {
-    out += horizontal
-      ? text(plot.x + plot.w / 2, plot.y + plot.h + valSt.px * 1.5 + valTitle.st.px * 0.8, valTitle.text, valTitle.st, { anchor: 'middle' })
-      : text(area.x + valTitle.st.px * 0.6, plot.y + plot.h / 2, ctx.clipTo(valTitle.text, valTitle.st, plot.h), valTitle.st, { anchor: 'middle', rotate: -90 });
-  }
-  if (catTitle) {
-    out += horizontal
-      ? text(area.x + catTitle.st.px * 0.6, plot.y + plot.h / 2, ctx.clipTo(catTitle.text, catTitle.st, plot.h), catTitle.st, { anchor: 'middle', rotate: -90 })
-      : text(plot.x + plot.w / 2, plot.y + plot.h + catSt.px * (1.25 * catLines + 0.4) + catTitle.st.px * 0.7, catTitle.text, catTitle.st, { anchor: 'middle' });
-  }
+  out += titleBeside(beside, plot, ctx) + titleBelow(below, plot, ctx);
 
   const labels = [];
   for (const layer of layers) {
@@ -1095,27 +1129,50 @@ function stockMarks(layer, count, centre, valuePos, band, ctx) {
 
 // ── Pies ──
 
+// The middle of a pie slice's label, from the pie's centre: `mid` is the angle
+// down the slice's middle, `spread` half its angle, `half` half the label's
+// width and height. Inside its end, the label's box just meets the rim. Past
+// its end, the corner nearest the pie does. The best fit is inside if the
+// slice can hold the label.
+function pieLabelSpot(pos, r, mid, spread, half, px) {
+  const [cos, sin] = [Math.cos(mid), Math.sin(mid)];
+  const [flat, steep] = [Math.max(Math.abs(cos), 1e-6), Math.max(Math.abs(sin), 1e-6)];
+  if (pos !== 'outEnd') {
+    const [padX, padY] = pos === 'inEnd' ? [6.2, 4.8] : [4.4, 3.8];
+    const reach = r - Math.min((half.w + padX * px) / flat, (half.h + padY * px) / steep);
+    const spot = [reach * cos, reach * sin];
+    const holds = () => spread >= Math.PI / 2 || [-1, 1].every((i) => [-1, 1].every((j) => {
+      const [x, y] = [spot[0] + i * half.w, spot[1] + j * half.h];
+      // The corner's angle from the slice's middle, and its distance (a
+      // corner of the box is empty: it may just cross the rim).
+      return Math.abs(Math.atan2(y * cos - x * sin, x * cos + y * sin)) <= spread && Math.hypot(x, y) <= r + 3 * px;
+    }));
+    if (pos === 'inEnd' || holds()) return spot;
+  }
+  const aside = Math.sign(cos) * Math.min(1, (2.8 * flat) / steep) * (half.w + 4.4 * px);
+  const along = Math.sign(sin) * Math.min(1, steep / flat) * (half.h + 1.85 * px);
+  return [(r + 3.8 * px) * cos + aside, (r + 3.8 * px) * sin + along];
+}
+
 function drawRound(layer, area, ctx) {
   const { group, kind } = layer;
-  const { px, look, text, pointPaint } = ctx;
+  const { W, H, px, look, measure, text, pointPaint } = ctx;
   const s = layer.series[0];
   const vals = s.vals.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
   const total = vals.reduce((a, b) => a + b, 0);
   if (!total) return '';
-  const outside = vals.some((_, i) => {
-    const cfg = labelOf(s, i);
-    return cfg.show && (cfg.pos === 'outEnd' || cfg.pos === 'bestFit' && kind !== 'doughnutChart' && cfg.cat);
-  });
-  const st0 = look(s.labels.look || {});
-  const room = outside ? st0.px * 2.2 : 0;
+  // As big a circle as fits. A doughnut with labels is drawn smaller; a pie
+  // keeps its size, its outer labels lying over the edge if they must.
+  let across = Math.min(area.w, area.h) - 2 * area.gap;
+  if (area.gap && kind === 'doughnutChart' && vals.some((_, i) => labelOf(s, i).show)) across = (across * 7) / 8 - 3 * px;
+  const r = Math.max(4, across / 2);
   const cx = area.x + area.w / 2;
   const cy = area.y + area.h / 2;
-  const r = Math.max(4, Math.min(area.w, area.h) / 2 - 4 * px - room);
   const hole = kind === 'doughnutChart' ? clamp(numOf(group, 'holeSize', 50), 10, 90) / 100 : 0;
   const ri = r * hole;
   let a0 = ((numOf(group, 'firstSliceAng', 0) || 0) - 90) * (Math.PI / 180);
   const at = (radius, a) => `${n2(cx + radius * Math.cos(a))},${n2(cy + radius * Math.sin(a))}`;
-  let out = plotBackground(area, ctx);
+  let out = plotBackground({ x: cx - r, y: cy - r, w: 2 * r, h: 2 * r }, ctx);
   const labels = [];
   vals.forEach((v, i) => {
     if (!v) return;
@@ -1138,18 +1195,18 @@ function drawRound(layer, area, ctx) {
       const st = look(cfg.look || {});
       const mid = (a0 + a1) / 2;
       const pos = cfg.pos || (kind === 'doughnutChart' ? 'ctr' : 'bestFit');
-      const words = labelWords(cfg, { value: s.vals[i], cat: s.cats[i], ser: s.name, pct: v / total, format: s.format });
-      let radius;
-      if (kind === 'doughnutChart') radius = (r + ri) / 2;
-      else if (pos === 'outEnd') radius = r + st.px * 1.1;
-      else if (pos === 'ctr') radius = r * 0.5;
-      else if (pos === 'inEnd') radius = r * 0.8;
-      else radius = r * 0.68;
-      const x = cx + radius * Math.cos(mid);
-      const y = cy + radius * Math.sin(mid);
-      const out2 = pos === 'outEnd' && kind !== 'doughnutChart';
-      const anchor = out2 ? (Math.cos(mid) > 0.2 ? 'start' : Math.cos(mid) < -0.2 ? 'end' : 'middle') : 'middle';
-      labels.push(text(x, y, words, st, { anchor }));
+      // A share goes on a line of its own.
+      const words = labelWords(cfg, { value: s.vals[i], cat: s.cats[i], ser: s.name, pct: v / total, format: s.format }, cfg.pct ? '\n' : ', ');
+      const lines = words.split(/\r?\n/);
+      const half = { w: Math.max(...lines.map((l) => measure(l, st))) / 2, h: (st.px * LINE * lines.length) / 2 };
+      const [dx, dy] = pos === 'ctr' || kind === 'doughnutChart'
+        ? [((r + ri) / 2) * Math.cos(mid), ((r + ri) / 2) * Math.sin(mid)]
+        : pieLabelSpot(pos, r, mid, (a1 - a0) / 2, half, px);
+      // Kept inside the chart.
+      const inside = (at, size, own) => clamp(at, Math.min(own + 2.8 * px, size / 2), Math.max(size - own - 2.8 * px, size / 2));
+      const x = inside(cx + dx, W, half.w);
+      const y = inside(cy + dy, H, half.h);
+      lines.forEach((line, k) => labels.push(text(x, y + st.px * LINE * (k - (lines.length - 1) / 2), line, st, { anchor: 'middle' })));
     }
     a0 = a1;
   });
@@ -1175,14 +1232,17 @@ function drawXY(layers, area, ctx) {
   const xFmt = axisFormat(xAx, null, false);
   const yFmt = axisFormat(yAx, all[0].s, false);
   const plot = { ...area };
-  const yTitle = axisTitle(yAx, ctx);
-  const xTitle = axisTitle(xAx, ctx);
   const guess = scaleOf(ys, yAx, area.h, ySt.px * STEP_ROOM, { fromZero: true });
+  const yLabels = { shown: axisShown(yAx), st: ySt, title: axisTitle(yAx, ctx), width: Math.max(...guess.ticks.map((v) => measure(formatNumber(v, yFmt), ySt))) };
+  const xLabels = { shown: axisShown(xAx), st: xSt, title: axisTitle(xAx, ctx) };
   if (!area.inner) {
-    const yW = axisShown(yAx) ? Math.max(...guess.ticks.map((v) => measure(formatNumber(v, yFmt), ySt))) + 5 * px : 0;
-    plot.x += yW + (yTitle ? yTitle.st.px * 1.4 : 0);
-    plot.w -= yW + (yTitle ? yTitle.st.px * 1.4 : 0);
-    plot.h -= (axisShown(xAx) ? xSt.px * 1.5 : 0) + (xTitle ? xTitle.st.px * 1.4 : 0);
+    const room = roomBeside(yLabels, area, px);
+    const halfLast = xLabels.shown ? measure(formatNumber(Math.max(...xs), xFmt), xSt) / 2 : 0;
+    const above = roomAbove(yLabels, area, px);
+    plot.x += room;
+    plot.w -= room + area.gap + halfLast;
+    plot.y += above;
+    plot.h -= above + roomBelow(xLabels, area, px);
   }
   if (plot.w < 10 || plot.h < 10) return '';
   const xLabelW = Math.max(...xs.map((v) => measure(formatNumber(v, xFmt), xSt)));
@@ -1195,14 +1255,13 @@ function drawXY(layers, area, ctx) {
   const xGrid = gridLine(xAx, ctx);
   ry.ticks.forEach((v) => {
     if (yGrid) out += `<line x1="${n2(plot.x)}" x2="${n2(plot.x + plot.w)}" y1="${n2(pyOf(v))}" y2="${n2(pyOf(v))}"${strokeAttr(yGrid, px)}/>`;
-    if (axisShown(yAx)) out += text(plot.x - 5 * px, pyOf(v), formatNumber(v, yFmt), ySt, { anchor: 'end' });
+    if (yLabels.shown) out += text(plot.x - ySt.px * LABEL_GAP, pyOf(v), formatNumber(v, yFmt), ySt, { anchor: 'end' });
   });
   rx.ticks.forEach((v) => {
     if (xGrid) out += `<line x1="${n2(pxOf(v))}" x2="${n2(pxOf(v))}" y1="${n2(plot.y)}" y2="${n2(plot.y + plot.h)}"${strokeAttr(xGrid, px)}/>`;
-    if (axisShown(xAx)) out += text(pxOf(v), plot.y + plot.h + xSt.px * 0.9, formatNumber(v, xFmt), xSt, { anchor: 'middle' });
+    if (xLabels.shown) out += text(pxOf(v), labelLine(xSt, plot), formatNumber(v, xFmt), xSt, { anchor: 'middle' });
   });
-  if (yTitle) out += text(area.x + yTitle.st.px * 0.6, plot.y + plot.h / 2, ctx.clipTo(yTitle.text, yTitle.st, plot.h), yTitle.st, { anchor: 'middle', rotate: -90 });
-  if (xTitle) out += text(plot.x + plot.w / 2, plot.y + plot.h + xSt.px * 1.5 + xTitle.st.px * 0.8, xTitle.text, xTitle.st, { anchor: 'middle' });
+  out += titleBeside(yLabels, plot, ctx) + titleBelow(xLabels, plot, ctx);
   const xLine = axisLine(xAx, ctx);
   const yLine = axisLine(yAx, ctx);
   const y0 = pyOf(clamp(0, ry.lo, ry.hi));
@@ -1256,8 +1315,10 @@ function drawRadar(layer, area, ctx) {
   if (!values.length) return '';
   const catSt = axisLook(catAx, ctx);
   const valSt = axisLook(valAx, ctx);
-  const catW = axisShown(catAx) ? Math.min(area.w * 0.25, Math.max(...cats.map((c) => measure(c, catSt)), 0)) : 0;
-  const r = Math.max(4, Math.min(area.w / 2 - catW - 6 * px, area.h / 2 - catSt.px * 1.6));
+  const names = axisShown(catAx) ? cats : [];
+  const catW = Math.min(area.w * 0.25, Math.max(...names.map((c) => measure(c, catSt)), 0));
+  const catH = names.length ? catSt.px * LINE + 3.5 * px : 0;
+  const r = Math.max(4, Math.min(area.w / 2 - catW - 1.4 * px, area.h / 2 - catH) - area.gap);
   const cx = area.x + area.w / 2;
   const cy = area.y + area.h / 2;
   const range = scaleOf(values, valAx, r, valSt.px * STEP_ROOM, { fromZero: true });
@@ -1265,7 +1326,7 @@ function drawRadar(layer, area, ctx) {
   const angle = (i) => -Math.PI / 2 + (i / count) * Math.PI * 2;
   const point = (i, rr) => [cx + rr * Math.cos(angle(i)), cy + rr * Math.sin(angle(i))];
   const poly = (rr) => Array.from({ length: count }, (_, i) => point(i, rr).map(n2).join(',')).join(' ');
-  let out = '';
+  let out = plotBackground({ x: cx - r, y: cy - r, w: 2 * r, h: 2 * r }, ctx);
   const grid = gridLine(valAx, ctx);
   const spokes = gridLine(catAx, ctx) || axisLine(catAx, ctx);
   if (grid) for (const v of range.ticks) if (radius(v) > 0) out += `<polygon points="${poly(radius(v))}" fill="none"${strokeAttr(grid, px)}/>`;
@@ -1277,15 +1338,15 @@ function drawRadar(layer, area, ctx) {
   }
   if (axisShown(valAx)) {
     const fmt = axisFormat(valAx, series[0], false);
-    for (const v of range.ticks) out += text(cx - 4 * px, cy - radius(v), formatNumber(v, fmt), valSt, { anchor: 'end' });
+    for (const v of range.ticks) out += text(cx - valSt.px * 1.1, cy - radius(v), formatNumber(v, fmt), valSt, { anchor: 'end' });
   }
-  if (axisShown(catAx)) {
-    cats.forEach((c, i) => {
-      const [x, y] = point(i, r + catSt.px * 0.8);
-      const cos = Math.cos(angle(i));
-      out += text(x, y, ctx.clipTo(c, catSt, catW || area.w * 0.25), catSt, { anchor: cos > 0.2 ? 'start' : cos < -0.2 ? 'end' : 'middle' });
-    });
-  }
+  names.forEach((c, i) => {
+    const [x, y] = point(i, r);
+    const [cos, sin] = [Math.cos(angle(i)), Math.sin(angle(i))];
+    const side = Math.abs(cos) < 0.2 ? 0 : Math.sign(cos);
+    const off = side ? 2.2 * px * sin : Math.sign(sin) * (catSt.px * (LINE / 2) + 3.5 * px);
+    out += text(x + 3.2 * px * cos, y + off, ctx.clipTo(c, catSt, catW), catSt, { anchor: side > 0 ? 'start' : side < 0 ? 'end' : 'middle' });
+  });
   const filled = valOf(layer.group, 'radarStyle') === 'filled';
   for (const s of series) {
     const pts = [];
