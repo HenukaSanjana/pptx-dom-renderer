@@ -49,7 +49,7 @@ const NONE = Object.freeze({ none: true });
 // at most ten steps, as Office does.
 const STEP_ROOM = 1.1;
 // Where Office puts the parts of a chart that the file leaves to it, measured
-// on PowerPoint's own drawing of some 130 charts of many sizes. In points:
+// on PowerPoint's own drawing of some 160 charts of many sizes. In points:
 const EDGE = 6; // the chart's edge to its title or legend
 const PLOT_GAP = 10.8; // clear space on each side of the plot
 const LABEL_EDGE = 6.7; // an axis's labels to the edge, the title or the legend
@@ -58,6 +58,8 @@ const LINE = 1.15; // a line of it
 const LABEL_GAP = 0.85; // the plot to the labels beside it
 const LABEL_DROP = 0.56; // the plot to the labels under it
 const TICK = 0.29; // a tick mark's length
+// The share of a chart its categories' names may take.
+const NAMES_SHARE = 0.43;
 
 const CATEGORY_KINDS = new Set(['barChart', 'lineChart', 'areaChart', 'stockChart']);
 const ROUND_KINDS = new Set(['pieChart', 'doughnutChart', 'ofPieChart']);
@@ -721,11 +723,47 @@ function axisLook(ax, ctx) {
   return ctx.look(runLook(kid(ax, 'txPr'), ctx.colours));
 }
 
+// How the categories' names go under a plot, `band` to each and at most `most`
+// deep: `{ angle, lines, deep, side }` — each name's lines (none when it is
+// skipped), how deep they go and how far each reaches to its side. Level, if
+// every word fits its band; else on a slant, else upright; and where none of
+// these leaves room for every name, the one that skips the fewest. The file
+// can fix the angle and the skipping.
+function layNames(names, ax, st, band, most, { measure, wrap, clipTo }) {
+  const lineH = st.px * LINE;
+  const body = kid(kid(ax, 'txPr'), 'bodyPr', A);
+  const upright = { vert: 90, vert270: -90 }[body?.getAttribute('vert')];
+  const turned = Number(body?.getAttribute('rot') || NaN) / 60000;
+  const own = upright ?? (Math.abs(turned) <= 90 ? turned : null); // (-1000 degrees: as it fits)
+  const rad = (angle) => (Math.abs(angle) * Math.PI) / 180;
+  const word = Math.max(0, ...names.flatMap((name) => String(name).split(/\s+/)).map((w) => measure(w, st)));
+  // (Slanted, they may all but touch.)
+  const every = (angle) => Math.max(1, Math.ceil((angle ? (0.98 * lineH) / Math.sin(rad(angle)) : word) / band - 1e-6));
+  const angles = own === null ? [0, -45, -90] : [own];
+  const ownSkip = numOf(ax, 'tickLblSkip');
+  const angle = ownSkip
+    ? angles.find((a) => every(a) <= ownSkip) ?? angles[angles.length - 1]
+    : angles.reduce((best, a) => (every(a) < every(best) ? a : best));
+  const skip = ownSkip || every(angle);
+  const [sin, cos] = [Math.sin(rad(angle)), Math.cos(rad(angle))];
+  const lines = names.map((name, i) => {
+    if (i % skip) return [];
+    if (!angle) return wrap(name, st, band * skip, Math.max(1, Math.floor(most / lineH)));
+    return [clipTo(name, st, Math.max(st.px, (most - cos * lineH) / sin))];
+  });
+  return {
+    angle,
+    lines,
+    deep: Math.max(0, ...lines.map((mine) => (angle ? sin * measure(mine[0] || '', st) + cos * lineH : mine.length * lineH))),
+    side: lines.map((mine) => (angle && mine.length ? cos * measure(mine[0], st) + (sin * lineH) / 2 : 0)),
+  };
+}
+
 // The room an axis takes at the plot's side or under it: `labels` is `{ shown,
-// st, width | lines, title }`.
+// st, width | deep, title }`.
 const titleRoom = (title, px) => (title ? title.st.px * 1.12 + 9.3 * px : 0);
 const labelsBeside = ({ shown, st, width }) => (shown ? width + st.px * LABEL_GAP : 0);
-const labelsBelow = ({ shown, st, lines = 1 }) => (shown ? st.px * (LINE * lines + LABEL_DROP) : 0);
+const labelsBelow = ({ shown, st, deep = st.px * LINE }) => (shown ? deep + st.px * LABEL_DROP : 0);
 const roomBeside = (labels, area, px) => (labels.shown ? area.edge : area.gap) + labelsBeside(labels) + titleRoom(labels.title, px);
 const roomBelow = (labels, area, px) => (labels.shown ? area.edge : area.gap) + labelsBelow(labels) + titleRoom(labels.title, px);
 // Over the plot, half of the top number of an upright axis.
@@ -918,19 +956,55 @@ function drawCategory(layers, area, ctx) {
   const guess = scaleOf(values, valAx, horizontal ? area.w : area.h, horizontal ? valSt.px * 4 : valSt.px * STEP_ROOM, { percent, fromZero: true });
   const valWidths = guess.ticks.map((v) => measure(formatNumber(v, fmt), valSt));
   const valLabels = { shown: valShown, st: valSt, title: valTitle, width: Math.max(...valWidths) };
-  const catLabels = { shown: catShown, st: catSt, title: catTitle, width: Math.min(area.w * 0.35, Math.max(1, ...cats.map((c) => measure(c, catSt)))), lines: 1 };
+  const catLabels = { shown: catShown, st: catSt, title: catTitle };
+  // Category i's place along its axis: left to right, or bottom to top for
+  // bars (as Office draws them) — the other way when reversed.
+  const slot = (i) => (reversed ? count - 1 - i : i);
+  let names = null; // how the categories' names are laid out
+  // Beside bars: as many lines as fit, as wide as the widest of them.
+  const namesBeside = (band) => {
+    const lineH = catSt.px * LINE;
+    const skip = numOf(catAx, 'tickLblSkip') || Math.max(1, Math.ceil((0.98 * lineH) / band));
+    const lines = cats.map((c, i) => (i % skip ? [] : wrap(c, catSt, area.w * NAMES_SHARE, Math.max(1, Math.floor((band * skip) / lineH)))));
+    return { angle: 0, lines, width: Math.max(1, ...lines.flat().map((line) => measure(line, catSt))) };
+  };
+  if (horizontal) {
+    names = namesBeside((area.h - (area.inner ? 0 : area.gap + roomBelow(valLabels, area, px))) / count);
+    catLabels.width = names.width;
+  }
   const [beside, below] = horizontal ? [catLabels, valLabels] : [valLabels, catLabels];
   if (!area.inner) {
     const halfLast = horizontal && valShown ? valWidths[valWidths.length - 1] / 2 : 0;
     const room = roomBeside(beside, area, px);
     plot.x += room;
     plot.w -= room + area.gap + halfLast;
-    if (!horizontal && catShown) catLabels.lines = Math.max(1, ...cats.map((c) => wrap(c, catSt, (plot.w / count) * 0.95, 3).length));
+    if (!horizontal && catShown) {
+      const [from, to] = [plot.x, plot.x + plot.w];
+      // Slanted names reach past their column: the plot makes way for them.
+      for (let pass = 0; pass < 3; pass += 1) {
+        names = layNames(cats, catAx, catSt, plot.w / count, area.h * NAMES_SHARE, ctx);
+        const reach = (i) => names.side[i] + px;
+        const share = (i) => (slot(i) + 0.5) / count;
+        const shown = names.lines.map((_, i) => i).filter((i) => names.side[i]);
+        if (names.angle < 0) {
+          plot.x = clamp(Math.max(from, ...shown.map((i) => (area.x + reach(i) - to * share(i)) / (1 - share(i)))), from, from + area.w * 0.35);
+          plot.w = to - plot.x;
+        } else if (names.angle > 0) {
+          plot.w = clamp(Math.min(to - from, ...shown.map((i) => (area.x + area.w - reach(i) - from) / share(i))), (to - from) * 0.6, to - from);
+        }
+      }
+      catLabels.deep = names.deep;
+    }
     const above = horizontal ? area.gap : roomAbove(valLabels, area, px);
     plot.y += above;
     plot.h -= above + roomBelow(below, area, px);
   }
   if (plot.w < 10 || plot.h < 10) return '';
+  if (area.inner && !horizontal && catShown) {
+    const under = ctx.H - plot.y - plot.h - catSt.px * LABEL_DROP;
+    names = layNames(cats, catAx, catSt, plot.w / count, Math.max(under, catSt.px * LINE), ctx);
+    catLabels.deep = names.deep;
+  }
 
   const range = scaleOf(values, valAx, horizontal ? plot.w : plot.h, horizontal ? Math.max((valLabels.width + 5 * px) * 1.6, valSt.px * 3) : valSt.px * STEP_ROOM, { percent, fromZero: true });
   const span = range.hi - range.lo;
@@ -940,9 +1014,7 @@ function drawCategory(layers, area, ctx) {
     return (valReversed ? 1 - t : t) * length;
   };
   const band = (horizontal ? plot.h : plot.w) / count;
-  // The middle of category i: under the columns left to right, or beside the
-  // bars bottom to top (as Office draws them) — the other way when reversed.
-  const slot = (i) => (reversed ? count - 1 - i : i);
+  // The middle of category i.
   const centre = (i) => (horizontal ? plot.y + plot.h - band * (slot(i) + 0.5) : plot.x + band * (slot(i) + 0.5));
   const valuePos = (v) => (horizontal ? plot.x + along(v) : plot.y + plot.h - along(v));
 
@@ -972,15 +1044,15 @@ function drawCategory(layers, area, ctx) {
     }
   }
   if (catShown) {
-    cats.forEach((c, i) => {
-      if (horizontal) {
-        out += text(plot.x - catSt.px * LABEL_GAP, centre(i), clipTo(c, catSt, area.w * 0.35), catSt, { anchor: 'end' });
-      } else {
-        const lines = wrap(c, catSt, band * 0.95, 3);
-        lines.forEach((line, k) => {
-          out += text(centre(i), labelLine(catSt, plot, k), line, catSt, { anchor: 'middle' });
-        });
-      }
+    names.lines.forEach((lines, i) => {
+      lines.forEach((line, k) => {
+        if (horizontal) out += text(plot.x - catSt.px * LABEL_GAP, centre(i) + catSt.px * LINE * (k - (lines.length - 1) / 2), line, catSt, { anchor: 'end' });
+        else if (!names.angle) out += text(centre(i), labelLine(catSt, plot, k), line, catSt, { anchor: 'middle' });
+        else {
+          const drop = LABEL_DROP + (LINE / 2) * Math.cos((names.angle * Math.PI) / 180);
+          out += text(centre(i), plot.y + plot.h + catSt.px * drop, line, catSt, { anchor: names.angle < 0 ? 'end' : 'start', rotate: names.angle });
+        }
+      });
     });
   }
   out += titleBeside(beside, plot, ctx) + titleBelow(below, plot, ctx);
