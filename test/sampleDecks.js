@@ -25,11 +25,11 @@ export function oldOfficeFile(parts) {
 }
 
 // A text box whose one run is a link, as PowerPoint saves it.
-const linkShape = (id, { text, action = '' }) => `
+const linkShape = (id, { text, action = '', reflected = false }) => `
   <p:sp>
     <p:nvSpPr><p:cNvPr id="${100 + id}" name="Link ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
     <p:spPr><a:xfrm><a:off x="100000" y="${id * 500000}"/><a:ext cx="4000000" cy="400000"/></a:xfrm>
-      <a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+      <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${reflected ? '<a:effectLst><a:reflection stA="50000" endPos="50000" dir="5400000" sy="-100000"/></a:effectLst>' : ''}</p:spPr>
     <p:txBody><a:bodyPr/><a:p><a:r>
       <a:rPr lang="en-GB"><a:hlinkClick r:id="rIdLink${id}" action="${action}"/></a:rPr><a:t>${text}</a:t>
     </a:r></a:p></p:txBody>
@@ -56,13 +56,13 @@ const emfBytes = () => {
 
 /**
  * `text-and-bullets.pptx` (three slides) with links on its first slide, each
- * `{ text, to }` (`to` a web address, or a slide's number), plus a
+ * `{ text, to, reflected }` (`to` a web address, or a slide's number), plus a
  * broken video (`video`), an EMF picture (`emf`) or other speaker notes
  * (`notes`) when asked.
  */
 export async function deckWithLinks(links, { video = false, emf = false, notes = '' } = {}) {
   const zip = await JSZip.loadAsync(sampleDeck('text-and-bullets.pptx'));
-  const shapes = links.map(({ text, to }, i) => linkShape(i + 1, { text, action: typeof to === 'number' ? 'ppaction://hlinksldjump' : '' }));
+  const shapes = links.map(({ text, to, reflected }, i) => linkShape(i + 1, { text, reflected, action: typeof to === 'number' ? 'ppaction://hlinksldjump' : '' }));
   const rels = links.map(({ to }, i) => (typeof to === 'number'
     ? `<Relationship Id="rIdLink${i + 1}" Type="${REL}/slide" Target="slide${to}.xml"/>`
     : `<Relationship Id="rIdLink${i + 1}" Type="${REL}/hyperlink" Target="${to}" TargetMode="External"/>`));

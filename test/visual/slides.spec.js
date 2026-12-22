@@ -27,3 +27,18 @@ for (const [file, slideCount] of Object.entries(DECKS)) {
     expect(errors).toEqual([]);
   });
 }
+
+// Firefox has no CSS reflections: there the shape is copied and turned over.
+// Drawn that way here, the slide must match the very same picture.
+test('a reflection looks the same drawn without the CSS for it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...args) => args[0] !== '-webkit-box-reflect' && supports(...args);
+  });
+  await page.goto('/test/visual/index.html');
+  await page.waitForFunction(() => typeof window.renderDeck === 'function');
+  await page.evaluate(() => window.renderDeck('showcase.pptx'));
+  const slide = page.locator('#slide-5');
+  expect(await slide.evaluate((host) => host.shadowRoot.querySelectorAll('.sd-mirror').length)).toBe(1);
+  await expect(slide).toHaveScreenshot('showcase-slide-5.png');
+});

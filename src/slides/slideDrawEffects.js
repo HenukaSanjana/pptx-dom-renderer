@@ -5,7 +5,8 @@ import { cssColour, hexOf } from './slideColour.js';
  * is a CSS `drop-shadow` on the item's drawing (its outline, fill and line or
  * its picture — never its words, which PowerPoint leaves unshadowed on a
  * filled shape); glow, an inner shadow and soft edges are one SVG filter
- * inside the shape's own SVG; a reflection is the box's `-webkit-box-reflect`.
+ * inside the shape's own SVG; a reflection is the box's `-webkit-box-reflect`,
+ * or a turned-over copy of it where the browser has none (Firefox).
  *
  * A shadow that doesn't turn with its shape (`rotWithShape="0"`, the usual
  * kind) keeps its slide direction however its box is turned or flipped: each
@@ -71,28 +72,29 @@ export function textShadow(shadow, frame, own = SLIDE_FRAME) {
 }
 
 /**
- * A reflection as a `-webkit-box-reflect` value: below (or above) the box,
+ * A reflection as `{ above, dist, fade }`, or null: below (or above) the box,
  * `dist` away, fading from `startAlpha` at the box's edge to `endAlpha` at
  * `endPos` of its height. Only a turned-over copy is a reflection: one that
  * isn't (`sy` not negative — an empty `<a:reflection/>`) lies on the shape
- * itself, and PowerPoint shows nothing. (The mask is laid on the box before
- * it is turned over, so a reflection below has its near edge at the mask's
- * bottom.)
+ * itself, and PowerPoint shows nothing. (`fade` is the mask, laid on the box
+ * before it is turned over, so a reflection below has its near edge at the
+ * mask's bottom.)
  */
-export function reflectionCss(reflection) {
-  if (!reflection || !(reflection.sy < 0)) return '';
+export function reflectionOf(reflection) {
+  if (!reflection || !(reflection.sy < 0)) return null;
   const dir = ((reflection.dir % 360) + 360) % 360;
   const below = Math.abs(dir - 90) < 45;
   const above = Math.abs(dir - 270) < 45;
-  if (!below && !above) return '';
+  if (!below && !above) return null;
   const share = (v) => Math.min(1, Math.max(0, v));
   const a = (alpha) => `rgba(0, 0, 0, ${r2(share(alpha))})`;
   const near = r2(share(reflection.startPos) * 100);
   const far = r2(share(reflection.endPos) * 100);
-  if (above) {
-    return `above ${r2(reflection.dist)}px linear-gradient(to bottom, ${a(reflection.startAlpha)} ${near}%, ${a(reflection.endAlpha)} ${far}%, transparent ${far}%)`;
-  }
-  return `below ${r2(reflection.dist)}px linear-gradient(to top, ${a(reflection.startAlpha)} ${near}%, ${a(reflection.endAlpha)} ${far}%, transparent ${far}%)`;
+  return {
+    above,
+    dist: r2(reflection.dist),
+    fade: `linear-gradient(to ${above ? 'bottom' : 'top'}, ${a(reflection.startAlpha)} ${near}%, ${a(reflection.endAlpha)} ${far}%, transparent ${far}%)`,
+  };
 }
 
 /**

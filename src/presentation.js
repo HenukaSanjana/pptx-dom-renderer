@@ -24,6 +24,7 @@ export const SLIDE_CSS = `${DOC_BASE_CSS}${SLIDE_ROOT_CSS}
 .sd-svg { left: 0; top: 0; overflow: visible; transform-origin: 50% 50%; }
 .sd-svg.is-clipped { overflow: hidden; }
 .sd-fx { left: 0; top: 0; width: 100%; height: 100%; }
+.sd-mirror { pointer-events: none; user-select: none; }
 .sd-pic { left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 50% 50%; }
 .sd-pic > img { position: absolute; max-width: none; }
 .sd-group-inner { left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% 50%; }

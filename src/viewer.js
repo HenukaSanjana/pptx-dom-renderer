@@ -67,6 +67,7 @@ function readyLinks(page) {
       link.removeAttribute(LINK_ATTR);
       continue;
     }
+    if (link.closest('[inert]')) continue; // in a reflection: only for show
     link.setAttribute('role', 'link');
     link.tabIndex = 0;
     if (web) link.title = web;

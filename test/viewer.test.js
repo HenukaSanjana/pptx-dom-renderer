@@ -158,6 +158,19 @@ describe('links', () => {
     expect(onLink).toHaveBeenCalledTimes(1);
   });
 
+  test("a link's reflection is only for show", async () => {
+    vi.stubGlobal('CSS', { supports: () => false }); // as in Firefox: the reflection is a copy
+    await show([{ text: 'Our site', to: 'https://example.com/', reflected: true }, { text: 'Click me', to: 'javascript:alert(1)', reflected: true }]);
+    vi.unstubAllGlobals();
+    const spans = [...hosts()[0].shadowRoot.querySelectorAll('.sd-mirror span')].filter((span) => !span.children.length);
+    expect(spans.map((span) => span.textContent)).toEqual(['Our site', 'Click me']);
+    const [site, unsafe] = spans.map((span) => span.closest(`[${LINK_ATTR}]`));
+    expect(site.hasAttribute('role')).toBe(false);
+    expect(site.hasAttribute('tabindex')).toBe(false);
+    expect(unsafe).toBeNull();
+    expect(hosts()[0].shadowRoot.querySelectorAll('[role="link"]')).toHaveLength(1);
+  });
+
   test.each([
     'javascript:alert(1)',
     ' JavaScript:alert(1)',

@@ -1,6 +1,6 @@
 import { cssColour, hexOf } from './slideColour.js';
 import {
-  SLIDE_FRAME, reflectionCss, shadowFilter, softEdgeMask, svgEffectFilter, textShadow, turnFrame,
+  SLIDE_FRAME, reflectionOf, shadowFilter, softEdgeMask, svgEffectFilter, textShadow, turnFrame,
 } from './slideDrawEffects.js';
 import { drawGeometry } from './slideGeometry.js';
 import { PATTERN_DOT, patternPath } from './slidePatterns.js';
@@ -1093,8 +1093,27 @@ function appendDrawing(el, parts, item, frame) {
 
 // A reflection under the whole box, words and all.
 function reflect(el, item) {
-  const css = reflectionCss(item.effects?.reflection);
-  if (css) el.style.setProperty('-webkit-box-reflect', css);
+  const mirror = reflectionOf(item.effects?.reflection);
+  if (!mirror || !el.childNodes.length) return;
+  const { above, dist, fade } = mirror;
+  if (globalThis.CSS?.supports?.('-webkit-box-reflect', 'below') === false) el.prepend(mirrorCopy(el, item, mirror));
+  else el.style.setProperty('-webkit-box-reflect', `${above ? 'above' : 'below'} ${dist}px ${fade}`);
+}
+
+// The box's drawing again, turned over beside it, for a browser that has no
+// `-webkit-box-reflect`. Only for show: it can't be selected, clicked, found
+// or read aloud, and it shares the ids (gradients, clips) of the first.
+function mirrorCopy(el, item, { above, dist, fade }) {
+  const copy = document.createElement('div');
+  copy.className = 'sd-fx sd-mirror';
+  copy.setAttribute('aria-hidden', 'true');
+  copy.setAttribute('inert', '');
+  copy.append(...[...el.childNodes].map((node) => node.cloneNode(true)));
+  for (const node of copy.querySelectorAll('[id]')) node.removeAttribute('id');
+  copy.style.top = px(above ? -item.h - dist : item.h + dist);
+  copy.style.transform = 'scaleY(-1)';
+  copy.style.maskImage = fade;
+  return copy;
 }
 
 // A video or a sound plays in its slide: a video over its own box (its

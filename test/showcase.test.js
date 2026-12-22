@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { openPptxDocument } from '../src/index.js';
 import { sampleDeck } from './sampleDecks.js';
 
@@ -16,6 +16,8 @@ beforeAll(async () => {
 });
 
 const spanOf = (slide, words) => [...slide.querySelectorAll('span')].find((span) => span.textContent === words);
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('the showcase deck', () => {
   test('draws every slide, with no grey boxes', () => {
@@ -47,6 +49,25 @@ describe('the showcase deck', () => {
     expect(spanOf(slides[2], 'Measure').closest('.sd-p').style.marginBottom).toBe('');
     // Between paragraphs it stays.
     expect(spanOf(slides[6], 'Read the code on GitHub').closest('.sd-p').style.marginBottom).toBe('12px');
+  });
+
+  test('copies a shape for its reflection only where the browser has none', async () => {
+    const drawn = async (supported) => {
+      vi.stubGlobal('CSS', { supports: () => supported });
+      const deck = await openPptxDocument(sampleDeck('showcase.pptx'));
+      return [...(await deck.slides[4].draw()).querySelectorAll('.sd-mirror')];
+    };
+    expect(await drawn(true)).toHaveLength(0);
+    const mirrors = await drawn(false); // as in Firefox
+    expect(mirrors).toHaveLength(1);
+    const [mirror] = mirrors;
+    expect(mirror.querySelectorAll('svg')).toHaveLength(1);
+    expect(mirror.style.transform).toBe('scaleY(-1)');
+    expect(mirror.style.top).toBe(mirror.parentElement.style.height);
+    // Only for show: nothing in it is read, focused or named twice.
+    expect(mirror.getAttribute('aria-hidden')).toBe('true');
+    expect(mirror.hasAttribute('inert')).toBe(true);
+    expect(mirror.querySelectorAll('[id]')).toHaveLength(0);
   });
 
   test('writes an equation on one line when there is no KaTeX', () => {
