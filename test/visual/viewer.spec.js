@@ -30,14 +30,17 @@ const settled = async (page) => {
   await page.waitForTimeout(300);
   return drawn(page);
 };
-// A slide's frame and the page drawn in it, as they are on the screen.
-const boxes = (page, n) => slide(page, n).evaluate((host) => {
-  const size = (el) => {
-    const { width, height } = el.getBoundingClientRect();
-    return { width: Math.round(width), height: Math.round(height) };
-  };
-  return { frame: size(host.shadowRoot.querySelector('.viewer-frame')), page: size(host.shadowRoot.querySelector('.slide-root')) };
-});
+// A slide's frame and the page drawn in it, as they are on the screen, once it is drawn.
+const boxes = async (page, n) => {
+  await slide(page, n).locator('.slide-root').waitFor({ state: 'attached' });
+  return slide(page, n).evaluate((host) => {
+    const size = (el) => {
+      const { width, height } = el.getBoundingClientRect();
+      return { width: Math.round(width), height: Math.round(height) };
+    };
+    return { frame: size(host.shadowRoot.querySelector('.viewer-frame')), page: size(host.shadowRoot.querySelector('.slide-root')) };
+  });
+};
 
 test('slides fill the container and follow its width', async ({ page }) => {
   await show(page, TEXT, { lazy: false });
