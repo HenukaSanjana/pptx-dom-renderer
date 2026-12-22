@@ -54,11 +54,13 @@ const drawable = (shadow) => shadow && Math.abs(Math.abs(shadow.sx) - 1) < 0.01 
 /**
  * The CSS filter for an outer shadow on a box drawn in `frame` (`own`: the
  * box's flips alone, for a shadow that turns with its shape), or ''.
+ * PowerPoint's blur is how far the edge fades; `drop-shadow` takes the blur's
+ * standard deviation, half of that. (`text-shadow` halves it itself.)
  */
 export function shadowFilter(shadow, frame, own = SLIDE_FRAME) {
   if (!drawable(shadow)) return '';
   const { dx, dy } = shadowOffset(shadow, frame, own);
-  return `drop-shadow(${r2(dx)}px ${r2(dy)}px ${r2(shadow.blur)}px ${cssColour(shadow.colour)})`;
+  return `drop-shadow(${r2(dx)}px ${r2(dy)}px ${r2(shadow.blur / 2)}px ${cssColour(shadow.colour)})`;
 }
 
 /** An outer shadow as a CSS text shadow, or ''. */

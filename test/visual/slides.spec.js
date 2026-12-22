@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // Each sample deck in test/fixtures/, and how many slides it has.
 const DECKS = {
+  'showcase.pptx': 7,
   'text-and-bullets.pptx': 3,
   'shapes-and-colours.pptx': 1,
   'table.pptx': 1,

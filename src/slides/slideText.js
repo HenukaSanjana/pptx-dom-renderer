@@ -269,6 +269,11 @@ function finishBullet(source, number, first) {
   return source.media ? { ...base, kind: 'picture', media: source.media } : null;
 }
 
+// Whether a link keeps its run's own colour (PowerPoint's "use the text's
+// colour"), not the theme's link colour.
+const HLINK_COLOUR = 'http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor';
+const keepsColour = (rPr) => [...rPr.getElementsByTagNameNS(HLINK_COLOUR, 'hlinkClr')].some((el) => el.getAttribute('val') === 'tx');
+
 /**
  * A `txBody` → its body, or null when it has no words. `opts`: `{ styles:
  * [lstStyle…] lowest first, bodyPrs: [bodyPr…] lowest first, fontRef: { face,
@@ -309,9 +314,10 @@ export function readTextBody(txBody, { styles = [], bodyPrs = [], fontRef = null
         if (!text) continue;
         const props = readRunProps([rPr, ...base].filter(Boolean), ctx);
         const link = rPr && ctx.slide ? runLink(rPr, ctx.rels, ctx.slide) : null;
-        for (const piece of scriptPieces(text, props)) {
-          runs.push(link ? { ...piece, link, colour: hlink || props.colour, fill: null, underline: props.underline || 'sng' } : piece);
-        }
+        const linkLook = link && {
+          link, underline: props.underline || 'sng', ...(hlink && !keepsColour(rPr) ? { colour: hlink, fill: null } : null),
+        };
+        for (const piece of scriptPieces(text, props)) runs.push(link ? { ...piece, ...linkLook } : piece);
       } else if (name === 'm' && child.namespaceURI === A14) {
         // An equation: drawn as maths, its look from its first run — or its
         // words when it can't be read.

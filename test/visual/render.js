@@ -1,3 +1,6 @@
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+import katexCss from 'katex/dist/katex.min.css?inline';
 import { openPptxDocument } from '../../src/index.js';
 
 /**
@@ -9,7 +12,7 @@ import { openPptxDocument } from '../../src/index.js';
 window.renderDeck = async (name) => {
   const response = await fetch(`/test/fixtures/${name}`);
   if (!response.ok) throw new Error(`No sample deck called ${name}`);
-  const deck = await openPptxDocument(await response.arrayBuffer());
+  const deck = await openPptxDocument(await response.arrayBuffer(), { katex, katexCss });
 
   const container = document.querySelector('#slides');
   container.replaceChildren();

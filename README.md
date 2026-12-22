@@ -227,7 +227,7 @@ const deck = await openPptxDocument(file, { katex, katexCss, drawMetafile });
 ### `katex`, `katexCss`: equations
 
 Pass your own [KaTeX](https://katex.org) to draw equations as real maths.
-Without it, an equation shows as its plain words.
+Without it, an equation shows as words on one line: `x=(−b±√(b^2−4ac))/(2a)`.
 
 ```js
 import katex from 'katex';

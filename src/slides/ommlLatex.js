@@ -250,9 +250,50 @@ export function ommlLatex(el) {
   }
 }
 
-/** An equation's plain words (the last way to show it). */
+// An equation on one line, as it is typed in Office's own linear form:
+// `x=(−b±√(b^2−4ac))/(2a)`. An element this doesn't know gives what is in it.
+const lineOf = (el) => kids(el).map(lineNode).join('');
+const lineArg = (el, name) => lineOf(kidM(el, name));
+const linesIn = (el, name = 'e') => kids(el).filter((c) => c.localName === name).map(lineOf);
+// In brackets, unless it is one letter, sign or number.
+const held = (words) => (/^(\p{N}+([.,]\p{N}+)?|.)?$/u.test(words) ? words : `(${words})`);
+const under = (words) => (words ? `_${held(words)}` : '');
+const over = (words) => (words ? `^${held(words)}` : '');
+
+function lineNode(el) {
+  switch (el.localName) {
+    case 'r': return kids(el).filter((c) => c.localName === 't').map((t) => t.textContent).join('').normalize('NFKC');
+    case 'f': return prop(el, 'type') === 'noBar'
+      ? `(${lineArg(el, 'num')}¦${lineArg(el, 'den')})`
+      : `${held(lineArg(el, 'num'))}/${held(lineArg(el, 'den'))}`;
+    case 'sSup': case 'sSub': case 'sSubSup':
+      return `${held(lineArg(el, 'e'))}${under(lineArg(el, 'sub'))}${over(lineArg(el, 'sup'))}`;
+    case 'sPre': return `${under(lineArg(el, 'sub'))}${over(lineArg(el, 'sup'))}${held(lineArg(el, 'e'))}`;
+    case 'rad': {
+      const deg = onOff(el, 'degHide') ? '' : lineArg(el, 'deg');
+      return `√${deg ? `(${deg}&${lineArg(el, 'e')})` : held(lineArg(el, 'e'))}`;
+    }
+    case 'nary': {
+      const sub = onOff(el, 'subHide') ? '' : under(lineArg(el, 'sub'));
+      const sup = onOff(el, 'supHide') ? '' : over(lineArg(el, 'sup'));
+      return `${prop(el, 'chr') || '∫'}${sub}${sup}${sub || sup ? ' ' : ''}${lineArg(el, 'e')}`;
+    }
+    case 'd': return `${prop(el, 'begChr') ?? '('}${linesIn(el).join(prop(el, 'sepChr') ?? '|')}${prop(el, 'endChr') ?? ')'}`;
+    case 'func': return `${lineArg(el, 'fName')} ${lineArg(el, 'e')}`;
+    case 'limLow': return `${lineArg(el, 'e')}${under(lineArg(el, 'lim'))}`;
+    case 'limUpp': return `${lineArg(el, 'e')}${over(lineArg(el, 'lim'))}`;
+    case 'acc': return `${held(lineArg(el, 'e'))}${prop(el, 'chr') ?? '\u0302'}`;
+    case 'phant': return onOff(el, 'show') ? lineArg(el, 'e') : '';
+    case 'eqArr': return linesIn(el).join('; ');
+    case 'm': return `[${kids(el).filter((c) => c.localName === 'mr').map((mr) => linesIn(mr).join(', ')).join('; ')}]`;
+    case 'oMathPara': return linesIn(el, 'oMath').join('; ');
+    default: return lineOf(el);
+  }
+}
+
+/** An equation as words on one line (the last way to show it). */
 export function ommlText(el) {
-  return [...(el?.getElementsByTagNameNS(M, 't') || [])].map((t) => t.textContent).join('').normalize('NFKC');
+  return el ? lineNode(el) : '';
 }
 
 /** Every equation inside `el` (an `a14:m` or a shape): its `oMathPara`s and loose `oMath`s. */

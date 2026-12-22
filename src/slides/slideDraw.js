@@ -862,7 +862,8 @@ function drawWarp(el, text, guides, scale, opts) {
 }
 
 // A text box's paragraphs, at a font scale and a line-spacing reduction (the
-// reduction takes the space between paragraphs down with it).
+// reduction takes the space between paragraphs down with it). Space above the
+// first and below the last is left out, as PowerPoint does.
 function fillParagraphs(holder, el, text, { scale, reduce, mode }, opts) {
   text.paras.forEach((para, i) => {
     const p = document.createElement('div');
@@ -880,7 +881,7 @@ function fillParagraphs(holder, el, text, { scale, reduce, mode }, opts) {
     const before = gap(para.before, firstSize);
     const after = gap(para.after, firstSize);
     if (before && i > 0) p.style.marginTop = px(before);
-    if (after) p.style.marginBottom = px(after);
+    if (after && i < text.paras.length - 1) p.style.marginBottom = px(after);
     if (para.marL) p.style[para.rtl ? 'paddingRight' : 'paddingLeft'] = px(para.marL);
     if (para.indent) p.style.textIndent = px(para.indent);
     if (!text.wrap) {

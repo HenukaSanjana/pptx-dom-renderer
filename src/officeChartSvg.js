@@ -421,7 +421,8 @@ export function chartSvg(chartDoc, width, height, opts = {}) {
   };
   const clipTo = (words, st, maxW) => {
     let s = String(words ?? '');
-    if (measure(s, st) <= maxW || s.length <= 1) return s;
+    // (A hair over is rounding: a room worked out from the words' own width.)
+    if (measure(s, st) <= maxW + 0.01 || s.length <= 1) return s;
     while (s.length > 1 && measure(`${s}…`, st) > maxW) s = s.slice(0, -1);
     return `${s}…`;
   };
@@ -712,6 +713,20 @@ function axisLine(ax, ctx) {
   const line = lineOf(kid(ax, 'spPr'), ctx.colours);
   if (line?.none) return null;
   return { paint: line?.paint || { hex: AXIS, a: 1 }, width: line?.width ?? 0.75, dash: line?.dash || 'solid' };
+}
+
+// An axis's tick marks: short lines across it (`at`) at each of `spots`,
+// pointing away from the plot ('out'), into it ('in') or both ('cross').
+const TICK = 3.5; // points
+
+function tickMarks(ax, line, at, spots, upright, { px }) {
+  const kind = valOf(ax, 'majorTickMark', 'none');
+  if (!line || kind === 'none') return '';
+  const out = kind === 'in' ? 0 : TICK * px;
+  const into = kind === 'out' ? 0 : TICK * px;
+  return spots.map((spot) => (upright
+    ? `<line x1="${n2(at - out)}" x2="${n2(at + into)}" y1="${n2(spot)}" y2="${n2(spot)}"${strokeAttr(line, px)}/>`
+    : `<line x1="${n2(spot)}" x2="${n2(spot)}" y1="${n2(at - into)}" y2="${n2(at + out)}"${strokeAttr(line, px)}/>`)).join('');
 }
 
 function plotBackground(box, ctx) {
@@ -1027,12 +1042,18 @@ function drawCategory(layers, area, ctx) {
     out += horizontal
       ? `<line x1="${n2(zero)}" x2="${n2(zero)}" y1="${n2(plot.y)}" y2="${n2(plot.y + plot.h)}"${strokeAttr(catLine, px)}/>`
       : `<line x1="${n2(plot.x)}" x2="${n2(plot.x + plot.w)}" y1="${n2(zero)}" y2="${n2(zero)}"${strokeAttr(catLine, px)}/>`;
+    // Tick marks between the categories, fewer where they would run together.
+    const step = Math.max(1, numOf(catAx, 'tickMarkSkip', Math.ceil((3 * px) / band)));
+    const spots = [];
+    for (let i = 0; i <= count; i += step) spots.push((horizontal ? plot.y : plot.x) + band * i);
+    out += tickMarks(catAx, catLine, zero, spots, horizontal, ctx);
   }
   const valLine = axisLine(valAx, ctx);
   if (valLine && valAx && kid(kid(valAx, 'spPr'), 'ln', A)) {
     out += horizontal
       ? `<line x1="${n2(plot.x)}" x2="${n2(plot.x + plot.w)}" y1="${n2(plot.y + plot.h)}" y2="${n2(plot.y + plot.h)}"${strokeAttr(valLine, px)}/>`
       : `<line x1="${n2(plot.x)}" x2="${n2(plot.x)}" y1="${n2(plot.y)}" y2="${n2(plot.y + plot.h)}"${strokeAttr(valLine, px)}/>`;
+    out += tickMarks(valAx, valLine, horizontal ? plot.y + plot.h : plot.x, range.ticks.map(valuePos), !horizontal, ctx);
   }
   return out + labels.join('');
 }
@@ -1188,6 +1209,7 @@ function drawXY(layers, area, ctx) {
   const x0 = pxOf(clamp(0, rx.lo, rx.hi));
   if (xLine) out += `<line x1="${n2(plot.x)}" x2="${n2(plot.x + plot.w)}" y1="${n2(y0)}" y2="${n2(y0)}"${strokeAttr(xLine, px)}/>`;
   if (yLine) out += `<line x1="${n2(x0)}" x2="${n2(x0)}" y1="${n2(plot.y)}" y2="${n2(plot.y + plot.h)}"${strokeAttr(yLine, px)}/>`;
+  out += tickMarks(xAx, xLine, y0, rx.ticks.map(pxOf), false, ctx) + tickMarks(yAx, yLine, x0, ry.ticks.map(pyOf), true, ctx);
 
   const labels = [];
   const sizes = all.flatMap(({ s }) => s.sizes).filter((v) => Number.isFinite(v) && v > 0);
