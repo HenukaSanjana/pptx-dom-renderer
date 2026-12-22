@@ -112,6 +112,16 @@ Style it from your own page's CSS. Each slide is a `.pptx-slide` inside one
 .pptx-slide { margin: 0; }
 ```
 
+## TypeScript
+
+The types come with the code, in `src/index.d.ts`: nothing more to install.
+They give your editor the options, the deck's fields and the error codes, in
+JavaScript too.
+
+```ts
+import { showPptx, type PptxErrorCode, type PptxViewer } from './pptx-dom-renderer/src/index.js';
+```
+
 ## When a file can't be opened
 
 `showPptx` and `openPptxDocument` throw a `PptxError`. Its `message` is plain

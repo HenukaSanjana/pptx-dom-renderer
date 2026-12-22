@@ -23,7 +23,11 @@
     "url": "https://github.com/HenukaSanjana/pptx-dom-renderer/issues"
   },
   "type": "module",
-  "exports": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    "types": "./src/index.d.ts",
+    "default": "./src/index.js"
+  },
   "files": [
     "src",
     "THIRD-PARTY-NOTICES.md",
@@ -33,6 +37,7 @@
     "demo": "vite --port 5180 --open demo/index.html",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:types": "tsc -p test/types",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots"
   },
@@ -42,6 +47,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "jsdom": "^31.3.0",
+    "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
