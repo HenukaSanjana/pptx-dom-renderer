@@ -35,6 +35,7 @@
   ],
   "scripts": {
     "demo": "vite --port 5180 --open demo/index.html",
+    "demo:build": "vite build demo --base ./",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:types": "tsc -p test/types",

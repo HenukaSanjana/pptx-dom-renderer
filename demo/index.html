@@ -3,51 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>pptx-dom-renderer: try it</title>
+  <title>pptx-dom-renderer: PowerPoint slides in the browser</title>
+  <meta name="description" content="Open a PowerPoint file and see its slides drawn in your browser as real HTML and SVG. The file never leaves your computer.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='3' width='14' height='10' rx='1.5' fill='%23156082'/%3E%3Cpath d='M4 6.5h8M4 9.5h5' stroke='%23fff' stroke-width='1.4'/%3E%3C/svg%3E">
   <style>
-    body { margin: 0; background: #e8eaed; font: 16px/1.5 system-ui, sans-serif; }
-    header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center;
-      padding: 12px 16px; background: #fff; border-bottom: 1px solid #dadce0; }
-    #go { width: 4em; font: inherit; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e8eaed; color: #202124; font: 16px/1.5 system-ui, sans-serif; }
+    header, #bar { padding: 12px 16px; background: #fff; }
+    header { padding-bottom: 0; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    header p { margin: 0; max-width: 70ch; }
+    a { color: #0b57d0; }
+    #bar { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; border-bottom: 1px solid #dadce0; }
+    #bar input, #bar select { font: inherit; }
+    #file { max-width: 100%; }
+    #go { width: 4em; }
     #message { margin: 0; padding: 12px 16px 0; }
-    #slides { max-width: 960px; margin: 0 auto; padding: 16px; --doc-missing-text: "This part can't be shown"; }
-    .pptx-slide { scroll-margin-top: 72px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
+    #slides { max-width: 992px; margin: 0 auto; padding: 16px; --doc-missing-text: "This part can't be shown"; }
+    .pptx-slide { box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
+    .is-dropping { outline: 4px dashed #0b57d0; outline-offset: -8px; }
+    @media (min-width: 900px) {
+      #bar { position: sticky; top: 0; z-index: 1; }
+      .pptx-slide { scroll-margin-top: 72px; }
+    }
   </style>
 </head>
 <body>
-  <!-- Try the viewer with your own files: `npm run demo`. Files stay in the browser. -->
+  <!-- Try the viewer with your own files: on your computer with `npm run demo`,
+       and on GitHub Pages (.github/workflows/demo.yml). -->
   <header>
-    <input id="file" type="file" accept=".pptx" aria-label="PowerPoint file" disabled>
+    <h1>pptx-dom-renderer</h1>
+    <p>PowerPoint slides in the browser, as real HTML and SVG. Open a file, or drop one on the page:
+      it never leaves your computer.
+      <a href="https://github.com/HenukaSanjana/pptx-dom-renderer">GitHub</a> ·
+      <a href="https://www.npmjs.com/package/pptx-dom-renderer">npm</a></p>
+  </header>
+  <div id="bar">
+    <label>Open <input id="file" type="file" accept=".pptx" disabled></label>
+    <label>or a sample <select id="sample" disabled></select></label>
     <label><input id="notes" type="checkbox" disabled> Speaker notes</label>
     <label>Go to slide <input id="go" type="number" min="1" value="1" disabled></label>
-  </header>
-  <!-- Shown until the script below runs. A browser won't run it from a file:// address. -->
+  </div>
+  <!-- Shown until main.js runs. A browser won't run it from a file:// address. -->
   <p id="message" role="status">Getting ready… If this message stays, the page was opened straight from its folder.
     Run <code>npm run demo</code> and use the page that opens.</p>
-  <div id="slides"></div>
-  <script type="module">
-    import { showPptx } from '../src/index.js';
-
-    const [file, notes, go, message, slides] = ['file', 'notes', 'go', 'message', 'slides'].map((id) => document.getElementById(id));
-    let viewer;
-
-    async function open() {
-      if (!file.files[0]) return;
-      message.textContent = 'Opening…';
-      try {
-        viewer = await showPptx(file.files[0], slides, { notes: notes.checked });
-        message.textContent = `${file.files[0].name}: ${viewer.deck.slides.length} slides`;
-      } catch (error) {
-        message.textContent = `Could not open ${file.files[0].name}. ${error.message}`;
-      }
-    }
-
-    file.addEventListener('change', open);
-    notes.addEventListener('change', open);
-    go.addEventListener('change', () => viewer?.goToSlide(go.valueAsNumber));
-
-    for (const control of [file, notes, go]) control.disabled = false;
-    message.textContent = 'Choose a .pptx file.';
-  </script>
+  <main id="slides"></main>
+  <script type="module" src="./main.js"></script>
 </body>
 </html>

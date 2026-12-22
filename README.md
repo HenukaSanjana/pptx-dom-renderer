@@ -5,6 +5,9 @@ straight from the file: no server, no conversion to pictures. Words stay text
 you can select, shapes stay sharp at any zoom, and nothing in the file can run
 as code.
 
+**[Try it live](https://henukasanjana.github.io/pptx-dom-renderer/)** with a file
+of your own: it never leaves your browser.
+
 ## What it draws
 
 - **The slide's layers:** theme colours and fonts, the master's and layout's
