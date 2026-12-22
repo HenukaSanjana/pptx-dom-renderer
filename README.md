@@ -51,6 +51,72 @@ as jsdom.
 
 ## Quick start
 
+```html
+<input type="file" accept=".pptx">
+<div id="slides"></div>
+```
+
+```js
+import { showPptx } from './pptx-dom-renderer/src/index.js';
+
+const input = document.querySelector('input[type=file]');
+input.addEventListener('change', async () => {
+  try {
+    await showPptx(input.files[0], document.querySelector('#slides'));
+  } catch (error) {
+    console.error('This file could not be opened:', error);
+  }
+});
+```
+
+That gives a column of slides that fills the element's width and follows it
+when it changes. Slides are drawn as they come near the view, links work (with
+the keyboard too), and choosing another file replaces the first.
+
+## The viewer
+
+```js
+const viewer = await showPptx(file, container, { notes: true });
+viewer.goToSlide(3);
+viewer.close();
+```
+
+`file` is a `File`, a `Blob`, an `ArrayBuffer` or a typed array. The options,
+besides [`openPptxDocument`'s own](#options):
+
+| Option | What it does |
+| --- | --- |
+| `notes` | `true` shows the speaker notes under each slide. |
+| `lazy` | `false` draws every slide before the promise resolves, so the browser's find-in-page reaches them all. Slower for a long deck. |
+| `onLink` | `(address) => {…}`, called when a web or mail address is clicked, in place of opening it in a new tab. |
+
+What you get back:
+
+| Field | What it is |
+| --- | --- |
+| `goToSlide(n)` | Scrolls to a slide, counted from 1. A number the deck doesn't have does nothing. |
+| `close()` | Takes the slides off the page and frees the deck. Call it when your page or component goes away. |
+| `deck` | [The deck](#the-deck) itself, for its slides' titles and notes. |
+
+If you ask for a second file while the first is still opening, the second one
+wins: the first is never shown, and its viewer comes back already closed.
+
+Style it from your own page's CSS. Each slide is a `.pptx-slide` inside one
+`.pptx-viewer`:
+
+```css
+.pptx-slide { margin: 0 0 24px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
+
+/* or two to a row */
+.pptx-viewer { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.pptx-slide { margin: 0; }
+```
+
+## Laying the slides out yourself
+
+`showPptx` is built on `openPptxDocument`, which only draws: where the slides
+go is up to you.
+
 ```js
 import { openPptxDocument, closePptxDocument } from './pptx-dom-renderer/src/index.js';
 
@@ -157,6 +223,9 @@ and the picture shows the grey box.
 
 ## Showing more
 
+The viewer does the first three of these for you. They are for a page that lays
+the slides out itself.
+
 ### Speaker notes
 
 Every drawn page carries its notes under the slide, hidden. Add the class
@@ -178,7 +247,7 @@ shadow.addEventListener('click', (event) => {
   if (!link) return;
   const href = link.getAttribute(LINK_ATTR);
   if (/^https?:/i.test(href)) window.open(href, '_blank', 'noopener');
-  else if (/^#slide-\d+$/.test(href)) goToSlide(Number(href.slice(7)) - 1);
+  else if (/^#slide-\d+$/.test(href)) showSlideAt(Number(href.slice(7)) - 1); // yours to write
 });
 ```
 
@@ -233,6 +302,7 @@ A `.pptx` is someone else's file, so the renderer treats it with care:
 - Every element is built with `createElement` and `textContent`, never
   `innerHTML`, so nothing in the file can become markup or script.
 - Links are kept only as a data attribute, never `href` (see [Links](#links)).
+  The viewer opens only `http:`, `https:` and `mailto:` addresses.
 - Pictures, fonts, video and sound come only from inside the file, as `blob:`
   addresses. Nothing is fetched from the network; a picture the file only
   links to shows the grey box.

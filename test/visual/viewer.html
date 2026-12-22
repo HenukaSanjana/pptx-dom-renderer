@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>pptx-dom-renderer: viewer tests</title>
+  <style>
+    body { margin: 0; }
+    #viewer { width: 480px; }
+  </style>
+</head>
+<body>
+  <!-- The tests call window.showDeck(bytes, options); the viewer is shown here. -->
+  <div id="viewer"></div>
+  <script type="module">
+    import { showPptx } from '../../src/index.js';
+
+    window.showDeck = async (bytes, options) => {
+      window.viewer = await showPptx(new Uint8Array(bytes), document.querySelector('#viewer'), options);
+    };
+  </script>
+</body>
+</html>

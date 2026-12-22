@@ -1,7 +1,11 @@
 // pptx-dom-renderer: PowerPoint (.pptx) slides drawn as DOM in the browser.
 //
-// The everyday calls: `openPptxDocument` reads a file and gives its slides,
-// each drawn on demand; `closePptxDocument` frees what a deck made.
+// The easy way: `showPptx` puts a file's slides on the page, ready to scroll.
+export { showPptx } from './viewer.js';
+
+// For a page that lays the slides out itself: `openPptxDocument` reads a file
+// and gives its slides, each drawn on demand; `closePptxDocument` frees what a
+// deck made.
 export { closePptxDocument, openPptxDocument, SLIDE_CSS } from './presentation.js';
 export { cleanSlideMarkup, LINK_ATTR } from './pageParts.js';
 
