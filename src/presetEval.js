@@ -159,8 +159,11 @@ export const evaluatePreset = (def, width, height, { adjust = null, min = 1, fin
         const st = valueOf(env, args[2]) * DEG;
         const sw = valueOf(env, args[3]) * DEG;
         // The standard's angles are where a point SITS on the ellipse, not the
-        // parameter, so each is taken through the ellipse's own proportions.
-        const sits = (angle) => Math.atan2(rx * Math.sin(angle), ry * Math.cos(angle));
+        // parameter, so each is taken through the ellipse's own proportions —
+        // in the path's own space, before it is stretched to the box.
+        const wR = Math.abs(valueOf(env, args[0]));
+        const hR = Math.abs(valueOf(env, args[1]));
+        const sits = (angle) => Math.atan2(wR * Math.sin(angle), hR * Math.cos(angle));
         const param = plainAngles ? (angle) => angle : sits;
         // The pen stands where the definition put it — at the point that
         // sits at the start angle — which fixes the ellipse's middle; with

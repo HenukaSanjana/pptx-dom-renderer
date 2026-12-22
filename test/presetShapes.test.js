@@ -30,6 +30,15 @@ describe('preset shapes', () => {
     expect(corner(50000)).toBe(50); // 50% of the short side → fully round
   });
 
+  // Its arcs are set out on a grid of its own, then stretched to the box.
+  test.each([[100, 100], [220, 160], [100, 200]])('a cloud fills its box at %d × %d', (w, h) => {
+    const { x0, y0, x1, y1 } = evaluatePreset(OFFICE_PRESET_GEOMETRY.cloud, w, h).bounds;
+    expect(Math.abs(x0) / w).toBeLessThan(0.005);
+    expect(Math.abs(y0) / h).toBeLessThan(0.005);
+    expect(x1 / w).toBeCloseTo(1, 2);
+    expect(y1 / h).toBeCloseTo(1, 2);
+  });
+
   // The same options the drawer uses (slideGeometry.js and textWarp.js).
   test.each(Object.keys(OFFICE_PRESET_GEOMETRY))('shape "%s" draws at every size with real numbers', (name) => {
     for (const [w, h] of SIZES) {
