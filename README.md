@@ -37,17 +37,15 @@ that only links to a file elsewhere show a grey "can't be shown" box. Old
 Windows pictures (EMF / WMF) need a drawer you supply (see
 [Options](#options)).
 
-## Status
-
-An early first version. It is not on npm yet: copy the `src` folder into your
-project, and install its one dependency:
+## Install
 
 ```sh
-npm install jszip
+npm install pptx-dom-renderer
 ```
 
-It needs a browser (DOM, canvas, `FontFace`). Tests can run it under a DOM such
-as jsdom.
+An early first version. It runs in the browser (DOM, canvas, `FontFace`), in a
+page built with a bundler such as Vite. Tests can run it under a DOM such as
+jsdom.
 
 ## Quick start
 
@@ -57,7 +55,7 @@ as jsdom.
 ```
 
 ```js
-import { showPptx } from './pptx-dom-renderer/src/index.js';
+import { showPptx } from 'pptx-dom-renderer';
 
 const input = document.querySelector('input[type=file]');
 input.addEventListener('change', async () => {
@@ -114,12 +112,12 @@ Style it from your own page's CSS. Each slide is a `.pptx-slide` inside one
 
 ## TypeScript
 
-The types come with the code, in `src/index.d.ts`: nothing more to install.
+The types come with the package: nothing more to install.
 They give your editor the options, the deck's fields and the error codes, in
 JavaScript too.
 
 ```ts
-import { showPptx, type PptxErrorCode, type PptxViewer } from './pptx-dom-renderer/src/index.js';
+import { showPptx, type PptxErrorCode, type PptxViewer } from 'pptx-dom-renderer';
 ```
 
 ## When a file can't be opened
@@ -129,7 +127,7 @@ English you can show as it is; its `code` is for your own words, or another
 language:
 
 ```js
-import { PptxError, showPptx } from './pptx-dom-renderer/src/index.js';
+import { PptxError, showPptx } from 'pptx-dom-renderer';
 
 try {
   await showPptx(file, container);
@@ -157,7 +155,7 @@ rest of the deck opens.
 go is up to you.
 
 ```js
-import { openPptxDocument, closePptxDocument } from './pptx-dom-renderer/src/index.js';
+import { openPptxDocument, closePptxDocument } from 'pptx-dom-renderer';
 
 const input = document.querySelector('input[type=file]');
 input.addEventListener('change', async () => {
@@ -279,7 +277,7 @@ web address, or `#slide-3` for a link to another slide. What a click does is
 up to you:
 
 ```js
-import { LINK_ATTR } from './pptx-dom-renderer/src/index.js';
+import { LINK_ATTR } from 'pptx-dom-renderer';
 
 shadow.addEventListener('click', (event) => {
   const link = event.target.closest(`[${LINK_ATTR}]`);
@@ -326,7 +324,7 @@ Hidden slides are drawn faded; their page has the class `is-hidden`.
 For a host that wants to draw its own way, the steps are exported too:
 
 ```js
-import { openSlidePackage, loadSlideLayers, readSlideModel, drawSlide } from './pptx-dom-renderer/src/index.js';
+import { openSlidePackage, loadSlideLayers, readSlideModel, drawSlide } from 'pptx-dom-renderer';
 ```
 
 `openSlidePackage` opens the zip; `loadSlideLayers` finds a slide's layout,
